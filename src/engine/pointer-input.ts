@@ -1,16 +1,24 @@
+import type { ScreenPoint } from './labels';
+
 export interface PointerActions {
   startDrag(): void;
   rotate(dx: number, dy: number): void;
   pan(dx: number, dy: number): void;
-  zoom(factor: number): void;
+  zoom(factor: number, pointer?: ScreenPoint): void;
   tap(x: number, y: number): void;
-  pressMiddleButton(): void;
-  isDragPanning(): boolean;
+  pressTurnButton(): void;
+  // whether one finger moves the view instead of turning it
+  isTouchPanning(): boolean;
 }
 
 const TAP_TOLERANCE = 6;
 const MAIN_BUTTON = 0;
 const MIDDLE_BUTTON = 1;
+const RIGHT_BUTTON = 2;
+// bits of PointerEvent.buttons
+const RIGHT_BUTTON_HELD = 2;
+const MIDDLE_BUTTON_HELD = 4;
+const MOUSE_PAN_SPEED = 2.5;
 
 export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerActions): void {
   const pointers = new Map<number, [x: number, y: number]>();
@@ -22,7 +30,7 @@ export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerAc
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
     if (pointers.size === 1) movedDistance = 0;
     pinchDistance = 0;
-    if (event.button === MIDDLE_BUTTON) actions.pressMiddleButton();
+    if (event.button === RIGHT_BUTTON) actions.pressTurnButton();
   });
   // keeps the browser from starting its automatic scrolling
   canvas.addEventListener('mousedown', (event) => {
@@ -37,6 +45,16 @@ export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerAc
     movedDistance += Math.abs(dx) + Math.abs(dy);
     if (movedDistance < TAP_TOLERANCE && pointers.size === 1) return;
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
+    if (event.pointerType === 'mouse') {
+      // the left button only selects
+      const isTurning = (event.buttons & RIGHT_BUTTON_HELD) !== 0;
+      const isPanning = (event.buttons & MIDDLE_BUTTON_HELD) !== 0;
+      if (!isTurning && !isPanning) return;
+      actions.startDrag();
+      if (isTurning) actions.rotate(dx, dy);
+      else actions.pan(dx * MOUSE_PAN_SPEED, dy * MOUSE_PAN_SPEED);
+      return;
+    }
     actions.startDrag();
     if (pointers.size > 1) {
       const [first, second] = [...pointers.values()];
@@ -45,7 +63,7 @@ export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerAc
       pinchDistance = distance;
       actions.pan(dx / 2, dy / 2);
       movedDistance = 99;
-    } else if (actions.isDragPanning() || event.buttons === 2 || event.shiftKey) {
+    } else if (actions.isTouchPanning()) {
       actions.pan(dx, dy);
     } else {
       actions.rotate(dx, dy);
@@ -68,7 +86,7 @@ export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerAc
     'wheel',
     (event) => {
       event.preventDefault();
-      actions.zoom(Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.003));
+      actions.zoom(Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.003), { x: event.clientX, y: event.clientY });
     },
     { passive: false },
   );

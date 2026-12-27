@@ -4,10 +4,14 @@ import { onClick, query } from './dom';
 interface InfoCardOptions {
   close(): void;
   followShortcut(timeMs: number): void;
+  fly(): void;
+  lookAround(): void;
 }
 
 export interface InfoCard {
   show(subject: FocusTarget | Region | null): void;
+  // null for a subject that is no place to go to
+  showActions(actions: { canFly: boolean; canLookAround: boolean } | null): void;
   showFacts(facts: readonly Fact[], shortcut: TimeShortcut | null): void;
 }
 
@@ -20,6 +24,8 @@ export function createInfoCard(options: InfoCardOptions): InfoCard {
   let shortcutTimeMs = 0;
 
   onClick('#close', () => options.close());
+  onClick('#fly', () => options.fly());
+  onClick('#look-around', () => options.lookAround());
   onClick('#shortcut', () => options.followShortcut(shortcutTimeMs));
 
   return {
@@ -28,6 +34,11 @@ export function createInfoCard(options: InfoCardOptions): InfoCard {
       card.hidden = !subject;
       title.textContent = subject?.name ?? '';
       description.textContent = subject?.description ?? '';
+    },
+    showActions(actions) {
+      query('#card-actions').hidden = !actions || !(actions.canFly || actions.canLookAround);
+      query('#fly').hidden = !actions?.canFly;
+      query('#look-around').hidden = !actions?.canLookAround;
     },
     showFacts(facts, shortcut) {
       // rows are only rebuilt when their number changes

@@ -1,4 +1,4 @@
-import { Scene, SphereGeometry, Vector3 } from 'three';
+import { MathUtils, Scene, SphereGeometry, Vector3 } from 'three';
 import type { Level, LevelFrame, LevelLabel } from '../../engine/level';
 import { DEG_TO_RAD, mix } from '../../engine/math';
 import { prefersReducedMotion } from '../../engine/motion';
@@ -17,14 +17,34 @@ import { createDistanceRings, MAX_LABEL_DISTANCE } from './objects/distance-ring
 import { createOrbitLine, type OrbitLine } from './objects/orbit-line';
 import { createPlanetRing, type PlanetRing } from './objects/planet-ring';
 import { createStarField } from './objects/star-field';
+import { createSurfaceMap, type SurfaceMap } from './objects/surface-map';
 import { createSunHalo } from './objects/sun-halo';
 import { findUpcomingMoments } from './upcoming-moments';
 
 const TIME_RANGE = { minMs: Date.UTC(1600, 0, 1), maxMs: Date.UTC(2399, 11, 31) };
 
 // smallest distance to the parent, as a share of the view height, at which a body is worth showing
-const MIN_MOON_SEPARATION = 0.08;
+const MIN_MOON_SEPARATION = 0.025;
+// the same for all moons, so that those far from their planet do not show much earlier; in radii of the Earth's orbit
+const MAX_MOON_VIEW_HEIGHT = 2.73;
+// a visible moon stays until it is clearly beyond the limits, so it does not blink there
+const KEEP_SHOWN_FACTOR = 0.85;
+// camera distances, in distances between moon and planet, between which the view moves from the moon to its planet
+const MOON_CENTERED_DISTANCE = 2;
+const PLANET_CENTERED_DISTANCE = 5;
 const MIN_LABEL_SEPARATION = 0.07;
+const NEIGHBOUR_SHRINK = 0.3;
+// camera distances, in orbit radii of the focused body, between which all orbits appear
+const ORBITS_HIDDEN_DISTANCE = 0.4;
+const ORBITS_SHOWN_DISTANCE = 1;
+// sizes of an orbit, as a share of the view height, between which it appears
+const ORBIT_HIDDEN_SIZE = 0.02;
+const ORBIT_SHOWN_SIZE = 0.06;
+// a focused body further from the middle than this share of the camera distance has been moved away by the user
+const MAX_CENTERED_OFFSET = 0.3;
+
+const viewHeightAt = (distance: number, frame: LevelFrame): number =>
+  2 * distance * Math.tan((frame.camera.fov / 2) * DEG_TO_RAD);
 
 const hasMoons = (planet: CelestialBody): boolean => BODIES.some((body) => body.parentId === planet.id);
 
@@ -33,9 +53,11 @@ interface SceneBody extends SpinningBody {
   readonly orbit?: OrbitLine;
   readonly ring?: PlanetRing;
   readonly label: LevelLabel;
+  readonly surfaceMap?: SurfaceMap;
   // below 1 while the body is a neighbour of the one looked at closely
   shrink: number;
-  // 0 while a moon is too small to be shown, else 1
+  isShown: boolean;
+  // follows isShown smoothly from 0 to 1
   detail: number;
 }
 
@@ -55,6 +77,7 @@ export function createSolarSystem(): Level {
         text: body.name,
         width: body.name.length * 7.5 + 16,
         targetId: body.id,
+        parentTargetId: body.parentId,
         color: body.color,
         position: mesh.position,
         radius: 0,
@@ -68,9 +91,11 @@ export function createSolarSystem(): Level {
           orbit,
           ring,
           label,
+          surfaceMap: createSurfaceMap(body.id, mesh.material.uniforms as Parameters<typeof createSurfaceMap>[1]),
           rotation: mesh.quaternion,
           spinTimeMs: 0,
           shrink: 1,
+          isShown: !body.parentId,
           detail: body.parentId ? 0 : 1,
         },
       ];
@@ -92,40 +117,69 @@ export function createSolarSystem(): Level {
 
   // the closer the camera, the more bodies are shown
   function isWorthShowing(state: SceneBody, parent: SceneBody, minSeparation: number, frame: LevelFrame): boolean {
-    const cameraDistance = state.mesh.position.distanceTo(frame.camera.position);
-    const viewHeight = 2 * cameraDistance * Math.tan((frame.camera.fov / 2) * DEG_TO_RAD);
-    return state.position.distanceTo(parent.position) > viewHeight * minSeparation;
+    // the distance to a moon itself would change all the time along its orbit
+    const measured = state.body.parentId ? parent : state;
+    const cameraDistance = measured.mesh.position.distanceTo(frame.camera.position);
+    return state.mesh.position.distanceTo(parent.mesh.position) > viewHeightAt(cameraDistance, frame) * minSeparation;
   }
 
-  function isMoonShown(state: SceneBody, planet: SceneBody, focus: CelestialBody, frame: LevelFrame): boolean {
-    if (frame.isTargetFocused) {
-      if (state.body === focus) return true;
-      const isInFocusedSystem = focus === planet.body || focus.parentId === planet.body.id;
-      if (!isInFocusedSystem) return false;
-    }
-    return isWorthShowing(state, planet, MIN_MOON_SEPARATION, frame);
+  // independent of the focus: a planet that looks big always has its moons
+  function isMoonShown(state: SceneBody, planet: SceneBody, frame: LevelFrame): boolean {
+    const tolerance = state.isShown ? KEEP_SHOWN_FACTOR : 1;
+    const planetDistance = planet.mesh.position.distanceTo(frame.camera.position);
+    return (
+      viewHeightAt(planetDistance, frame) * tolerance < scale.distance(1) * MAX_MOON_VIEW_HEIGHT &&
+      isWorthShowing(state, planet, MIN_MOON_SEPARATION * tolerance, frame)
+    );
+  }
+
+  function isFocusCentered(frame: LevelFrame): boolean {
+    const offset = findState(states, frame.focusId).position.distanceTo(frame.origin);
+    return offset < frame.cameraDistance * MAX_CENTERED_OFFSET;
+  }
+
+  // orbits disappear when they get tiny and when a single body is looked at from close by
+  function orbitOpacity({ body, au }: SceneBody, focus: SceneBody, frame: LevelFrame): number {
+    const { cameraDistance } = frame;
+    const orbitSize = scale.distance(au.length());
+    const ownOpacity = Math.min(1, Math.max(0, (cameraDistance / orbitSize) * 6 - 0.4));
+    if (body === focus.body) return ownOpacity;
+    const focusOrbitSize = scale.distance(focus.au.length() || 1);
+    const { smoothstep } = MathUtils;
+    const isAroundFocusedMoon = focus.body.parentId === body.id && frame.isTargetFocused;
+    return (
+      smoothstep(cameraDistance / focusOrbitSize, ORBITS_HIDDEN_DISTANCE, ORBITS_SHOWN_DISTANCE) *
+      smoothstep(orbitSize / viewHeightAt(cameraDistance || 1, frame), ORBIT_HIDDEN_SIZE, ORBIT_SHOWN_SIZE) *
+      (isAroundFocusedMoon ? 0.15 : 1)
+    );
   }
 
   function updateBody(state: SceneBody, frame: LevelFrame): void {
-    const { body, position, mesh, orbit, ring, au } = state;
-    const focus = findState(states, frame.focusId).body;
+    const { body, position, mesh, orbit, ring } = state;
+    const focusState = findState(states, frame.focusId);
+    const focus = focusState.body;
+    const isInside = frame.insideTargetId === body.id;
     const planet = body.parentId ? findState(states, body.parentId) : undefined;
 
     const isNeighbour =
       frame.isTargetFocused &&
+      isFocusCentered(frame) &&
       focus.id !== SUN_ID &&
       body !== focus &&
       body.id !== SUN_ID &&
       !body.parentId &&
       focus.parentId !== body.id;
     const easing = prefersReducedMotion ? 1 : Math.min(1, frame.deltaSeconds * 3);
-    state.shrink += ((isNeighbour ? 0.3 : 1) - state.shrink) * easing;
+    state.shrink += ((isNeighbour ? NEIGHBOUR_SHRINK : 1) - state.shrink) * easing;
 
-    mesh.position.copy(position).sub(frame.origin);
-    const isShown = !planet || isMoonShown(state, planet, focus, frame);
-    state.detail += (Number(isShown) - state.detail) * easing;
+    // moons shrink together with their planet, distances included
+    const shrink = mix(1, (planet ?? state).shrink, scale.enlargement);
+    if (planet) mesh.position.copy(position).sub(planet.position).multiplyScalar(shrink).add(planet.mesh.position);
+    else mesh.position.copy(position).sub(frame.origin);
+    state.isShown = !planet || isMoonShown(state, planet, frame);
+    state.detail += (Number(state.isShown) - state.detail) * easing;
 
-    const radius = scale.bodyRadius(body) * mix(1, state.shrink, scale.enlargement) * state.detail;
+    const radius = scale.bodyRadius(body) * shrink * state.detail;
     mesh.scale.setScalar(radius);
 
     const uniforms = mesh.material.uniforms;
@@ -142,24 +196,23 @@ export function createSolarSystem(): Level {
       ring.position.copy(mesh.position);
       ring.quaternion.copy(mesh.quaternion);
       ring.scale.setScalar(radius);
+      ring.visible = !isInside;
     }
 
     if (orbit) {
       const baseOpacity = body.orbit.source === 'kepler' ? 0.5 : 0.85;
-      // the own orbit fades out when coming close, so does the one around the parent of a focused moon
-      const focusFade =
-        body === focus ? Math.min(1, Math.max(0, (frame.cameraDistance / scale.distance(au.length())) * 6 - 0.4)) : 1;
-      const moonFade = focus.parentId === body.id && frame.isTargetFocused ? 0.15 : 1;
-      orbit.update(frame.timeMs, baseOpacity * focusFade * moonFade);
+      orbit.update(frame.timeMs, baseOpacity * orbitOpacity(state, focusState, frame));
     }
 
-    mesh.visible = state.detail > 0.01;
-    const isAlwaysNamed = body === focus || body.id === SUN_ID;
-    state.label.isVisible =
-      isAlwaysNamed ||
-      (isShown &&
-        frame.cameraDistance < MAX_LABEL_DISTANCE &&
-        isWorthShowing(state, planet ?? findState(states, SUN_ID), MIN_LABEL_SEPARATION, frame));
+    mesh.visible = state.detail > 0.01 && !isInside;
+    const bodyDistance = mesh.position.distanceTo(frame.camera.position);
+    if (mesh.visible) state.surfaceMap?.(radius / viewHeightAt(bodyDistance, frame), frame.deltaSeconds);
+    const isPlanetNamed = (): boolean =>
+      body === focus ||
+      body.id === SUN_ID ||
+      (frame.cameraDistance < MAX_LABEL_DISTANCE &&
+        isWorthShowing(state, findState(states, SUN_ID), MIN_LABEL_SEPARATION, frame));
+    state.label.isVisible = !isInside && (planet ? state.isShown : isPlanetNamed());
     state.label.radius = radius;
   }
 
@@ -175,13 +228,25 @@ export function createSolarSystem(): Level {
     timeRange: TIME_RANGE,
     moments: HISTORIC_MOMENTS,
     timeNote:
-      'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, Sterne und Oberflächen außer der Erde sind illustrativ. Erdbild: NASA.',
+      'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, Sterne und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ. Planetenbilder: Solar System Scope (solarsystemscope.com), CC BY 4.0, angepasst.',
     labels: [...[...states.values()].map((state) => state.label), ...distanceRings.labels],
     findUpcomingMoments,
 
     updatePositions: (timeMs) => updateBodyPositions(states, timeMs, scale),
-    positionOf: (id) => findState(states, id).position,
+    anchorOf(id, cameraDistance) {
+      const { body, position } = findState(states, id);
+      if (!body.parentId) return position;
+      // from further away the view would sway with the moon's orbit
+      const planetPosition = findState(states, body.parentId).position;
+      const relativeDistance = cameraDistance / position.distanceTo(planetPosition);
+      const planetShare = MathUtils.smoothstep(relativeDistance, MOON_CENTERED_DISTANCE, PLANET_CENTERED_DISTANCE);
+      return position.clone().lerp(planetPosition, planetShare);
+    },
     radiusOf: bodyRadius,
+    rotationOf(id) {
+      const { body, rotation } = findState(states, id);
+      return body.rotation ? rotation : null;
+    },
 
     closeUpPose(id, { azimuth, isNarrow }) {
       const { body, position } = findState(states, id);

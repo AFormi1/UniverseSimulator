@@ -7,11 +7,12 @@ button:hover{background:rgba(255,255,255,.08)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pan{background:var(--pan);border:1px solid var(--line);border-radius:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-#labels div{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;font-weight:500;padding-left:11px;text-shadow:0 0 5px #000,0 0 2px #000;will-change:transform}
+#labels div{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;font-weight:500;padding-left:11px;text-shadow:0 0 5px #000,0 0 2px #000;will-change:transform;transition:opacity .25s,visibility .25s}
 #labels div::before{content:"";position:absolute;left:-3px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--c)}
-#labels .big::before{display:none}
+#labels .left{padding:0 11px 0 0}#labels .left::before{left:auto;right:-3px}
+#labels .big::before,#labels .shifted::before{display:none}
 #labels .scale-mark{color:var(--dim);font-size:13px;font-weight:400;padding:0}#labels .scale-mark::before{display:none}
 #top{position:fixed;top:12px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
 #top>*{pointer-events:auto}
@@ -29,6 +30,12 @@ h1{font-size:24px;line-height:1.1;font-weight:600;margin:0 auto 0 0}
 dt{font-size:13px;color:var(--dim)}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .x{position:absolute;right:4px;top:4px;width:44px;padding:0;font-size:22px}
 .link{color:var(--acc);padding:0;text-align:left;font-weight:500}.link:hover{background:none;text-decoration:underline}
+#card-actions{display:flex;gap:8px;margin:4px 0 6px}#card-actions[hidden],#card-actions [hidden]{display:none}
+#card-actions button{border:1px solid var(--line);padding:0 12px;font-weight:500}
+#viewpoint{position:fixed;left:50%;top:72px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 4px 4px 16px;white-space:nowrap}
+#viewpoint[hidden]{display:none}#viewpoint span{font-weight:600;margin-right:6px}
+#viewpoint button{border:1px solid var(--line)}#corotate[hidden]{display:none}
+#corotate[aria-pressed=true]{background:var(--ink);color:#120f15;font-weight:600}
 #dock{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(860px,calc(100% - 24px));padding:6px 12px 8px}
 #targets{display:flex;align-items:flex-start;gap:4px;margin:0 -6px 6px}
 #region{position:relative;flex:none}
@@ -50,14 +57,18 @@ dt{font-size:13px;color:var(--dim)}dd{margin:0;font-weight:600;font-variant-nume
 #play:hover{background:#ff866d}#play svg{fill:#1a0905;width:26px}
 #date{text-align:left;padding:4px 10px;line-height:1.15;border:1px solid var(--line);min-width:172px}
 #date b{display:block;font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}#date span{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
-#spd label{display:block;text-align:center;font-size:15px}
+#jumps{display:flex;gap:2px}#jumps button{padding:0 10px}
+#spd{display:grid;grid-template-columns:44px 1fr 44px;gap:0 8px;align-items:center}
+#spd label{grid-column:1/-1;text-align:center;font-size:15px}
+#spd button{min-height:36px;padding:0;font-size:22px;line-height:1;border:1px solid var(--line)}
 input[type=range]{width:100%;height:34px;margin:0;cursor:pointer;display:block;appearance:none;-webkit-appearance:none;background:linear-gradient(var(--dim),var(--dim)) center/2px 14px no-repeat,linear-gradient(#5b535f,#5b535f) center/100% 4px no-repeat}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
 input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
 #sheet{position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 24px));max-height:min(680px,calc(100% - 24px));overflow:auto;padding:16px;color:var(--ink);background:#1a161e}
 #sheet::backdrop{background:rgba(0,0,0,.5)}
 #sheet h2{margin:0 0 4px;font-size:24px}#sheet h3{margin:18px 0 4px;font-size:16px;color:var(--dim);font-weight:500}
-#sheet form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+#sheet form{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:10px}
+#sheet-today{border:1px solid var(--line)}
 #when{min-height:48px;border-radius:10px;border:1px solid var(--line);background:#0d0b10;padding:0 12px;width:100%}
 .go{background:var(--acc);color:#1a0905;font-weight:600}.go:hover{background:#ff866d}
 .ev{display:grid;grid-template-columns:112px 1fr;gap:10px;width:100%;text-align:left;padding:8px;align-items:baseline}
@@ -70,6 +81,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
   #region-toggle{max-width:128px}#all{padding:0 10px}
   #scale{order:3;width:100%}#scale button{padding:0 6px}
   #card{left:12px;right:12px;width:auto;top:auto;bottom:calc(var(--dock,200px) + 20px);padding:10px 14px 4px}
+  #viewpoint{top:124px}#date{min-width:0;padding:4px 8px}#date b{font-size:19px}#jumps button{padding:0 7px}
+  #sheet form{grid-template-columns:1fr 1fr}#when{grid-column:1/-1}
   #card p{display:none}#card h2{font-size:21px}#card dl{gap:4px 12px;margin-top:6px}
   #ctl{grid-template-columns:56px 1fr auto;gap:8px 10px}#spd{grid-column:1/-1}
 }

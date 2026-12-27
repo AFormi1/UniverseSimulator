@@ -3,7 +3,8 @@ varying vec3 q, n, w;
 varying vec2 u;
 uniform vec3 a, b, c, sun, ls;
 uniform float s, kind, cap, spot, ring, time;
-uniform sampler2D tx, tn;
+uniform sampler2D tx, tn, map;
+uniform float mapAmount;
 
 void main() {
   vec3 N = normalize(n), W = normalize(w), p = q * s, col;
@@ -16,7 +17,7 @@ void main() {
     return;
   }
   if (kind > 2.5) {
-    col = texture2D(tx, u).rgb * 1.25;
+    col = texture2D(tx, u).rgb * 1.25 * (.85 + .3 * fbm(q * 45.));
     float cl = smoothstep(.52, .78, fbm(q * vec3(3., 5., 3.) + fbm(q * 4.) * 1.4));
     col = mix(col, vec3(1.), cl * .75);
   } else if (kind > 1.5) {
@@ -38,6 +39,12 @@ void main() {
     col = mix(col, c, smoothstep(.5, .75, g) * .6);
     col *= .78 + .44 * fbm(p * 9.);
     if (cap > .5) col = mix(col, vec3(.97), smoothstep(.97, .99, abs(q.y) + .05 * g));
+  }
+  if (mapAmount > 0.) {
+    vec3 photo = texture2D(map, u).rgb;
+    // fine grain hides the pixels of the photo from close by
+    if (kind < .5) photo *= .8 + .4 * fbm(q * 45.);
+    col = mix(col, photo, mapAmount);
   }
   float l = smoothstep(-.08, .95, d) * 1.15 + .018;
   // shadow of the rings on the planet

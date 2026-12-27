@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, Scene, Vector3 } from 'three';
+import type { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 
 export interface FocusTarget {
   readonly id: string;
@@ -60,6 +60,8 @@ export interface LevelLabel {
   readonly text: string;
   readonly width: number;
   readonly targetId: string | null;
+  // the object this one circles, its label comes first where both would overlap
+  readonly parentTargetId?: string;
   readonly color?: string;
   readonly className?: string;
   // relative to the camera target
@@ -77,6 +79,8 @@ export interface LevelFrame {
   readonly focusId: string;
   // false while the level is looked at as a whole
   readonly isTargetFocused: boolean;
+  // the camera is in the middle of this body, which is not drawn then
+  readonly insideTargetId: string | null;
   readonly origin: Vector3;
   readonly camera: PerspectiveCamera;
   readonly cameraDistance: number;
@@ -102,8 +106,11 @@ export interface Level {
 
   findUpcomingMoments(timeMs: number): Moment[];
   updatePositions(timeMs: number): void;
-  positionOf(targetId: string): Vector3;
+  // the point the camera follows, it may depend on how close the camera is
+  anchorOf(targetId: string, cameraDistance: number): Vector3;
   radiusOf(targetId: string): number;
+  // null when the rotation is not known
+  rotationOf(targetId: string): Quaternion | null;
   closeUpPose(targetId: string, view: { azimuth: number; isNarrow: boolean }): Pose;
   createScaleTransition(mode: number): Transition;
   createFlattenTransition(isFlat: boolean): Transition;

@@ -2,13 +2,10 @@ import {
   Color,
   LinearSRGBColorSpace,
   Mesh,
-  RepeatWrapping,
-  TextureLoader,
   Vector3,
   type Scene,
   type ShaderMaterial,
   type SphereGeometry,
-  type Texture,
 } from 'three';
 import { addObject, createMaterial } from '../../../engine/materials';
 import noise from '../../../engine/shaders/noise.glsl?raw';
@@ -17,17 +14,11 @@ import fragmentShader from '../shaders/body.frag.glsl?raw';
 import vertexShader from '../shaders/surface.vert.glsl?raw';
 import dayTextureUrl from '../textures/earth-day.jpg';
 import nightTextureUrl from '../textures/earth-night.jpg';
+import { loadTexture } from './surface-map';
 
 export type BodyMesh = Mesh<SphereGeometry, ShaderMaterial>;
 
 const SHADER_KIND: Record<Surface, number> = { rock: 0, bands: 1, gas: 2, earth: 3, star: 4 };
-
-const loadTexture = (url: string): Texture => {
-  const texture = new TextureLoader().load(url);
-  texture.wrapS = RepeatWrapping;
-  texture.anisotropy = 4;
-  return texture;
-};
 
 export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (body: CelestialBody) => BodyMesh {
   const dayTexture = loadTexture(dayTextureUrl);
@@ -48,6 +39,9 @@ export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (bo
       ring: { value: Number(!!body.hasRings) },
       tx: { value: dayTexture },
       tn: { value: nightTexture },
+      // photo of the surface and how much of it covers the generated pattern
+      map: { value: null },
+      mapAmount: { value: 0 },
     });
     return addObject(scene, new Mesh(sphere, material));
   };

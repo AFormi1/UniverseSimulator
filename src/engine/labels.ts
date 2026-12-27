@@ -7,7 +7,7 @@ const PICK_RADIUS = 34;
 const MAX_LABELLED_RADIUS = 110;
 const MAX_LABELLED_FOCUS_RADIUS = 26;
 
-interface ScreenPoint {
+export interface ScreenPoint {
   x: number;
   y: number;
 }
@@ -16,6 +16,12 @@ interface PlacedLabel {
   readonly label: LevelLabel;
   readonly element: HTMLDivElement;
   anchor: ScreenPoint | null;
+  // left edge of the text
+  textLeft: number;
+  pixelRadius: number;
+  cameraDistance: number;
+  // behind the disc of another object
+  isCovered: boolean;
 }
 
 export class LabelLayer {
@@ -28,43 +34,69 @@ export class LabelLayer {
       element.textContent = label.text;
       if (label.color) element.style.setProperty('--c', label.color);
       if (label.className) element.className = label.className;
-      return { label, element, anchor: null };
+      return { label, element, anchor: null, textLeft: 0, pixelRadius: 0, cameraDistance: 0, isCovered: false };
     });
   }
 
-  // labels are placed in order, the focused one first, and hidden where they would overlap
+  // labels are placed in order, the focused one and its parent's first, and hidden where they would overlap
   draw(camera: PerspectiveCamera, width: number, height: number, focusId: string): void {
     const used: (ScreenPoint & { width: number })[] = [];
-    const ordered = [...this.placed].sort(
-      (a, b) => Number(b.label.targetId === focusId) - Number(a.label.targetId === focusId),
-    );
+    const focusParentId = this.placed.find(({ label }) => label.targetId === focusId)?.label.parentTargetId;
+    const priorityOf = ({ label: { targetId } }: PlacedLabel): number => {
+      if (targetId === null) return 0;
+      if (targetId === focusParentId) return 2;
+      return targetId === focusId ? 1 : 0;
+    };
+    const ordered = [...this.placed].sort((a, b) => priorityOf(b) - priorityOf(a));
+    // pixels per unit at distance 1
+    const magnification = (camera.projectionMatrix.elements[5] * height) / 2;
     for (const placed of ordered) {
-      const { label, element } = placed;
-      const anchor = this.project(label.position, camera, width, height);
-      placed.anchor = anchor;
-      const pixelRadius = (label.radius / label.position.distanceTo(camera.position)) * height * 1.2;
+      placed.anchor = this.project(placed.label.position, camera, width, height);
+      placed.cameraDistance = placed.label.position.distanceTo(camera.position);
+      placed.pixelRadius = (placed.label.radius / placed.cameraDistance) * magnification;
+    }
+    for (const placed of ordered) placed.isCovered = this.isCovered(placed);
+    for (const placed of ordered) {
+      const { label, element, anchor, pixelRadius } = placed;
       const isBig = pixelRadius > 3;
       element.classList.toggle('big', isBig);
-      const point = anchor && { x: anchor.x + (isBig ? pixelRadius * 0.75 : 0), y: anchor.y };
+      // the text points away from the parent, so the two labels stay apart
+      const parentAnchor = label.parentTargetId && this.anchorOf(label.parentTargetId);
+      const isOnLeft = !!anchor && !!parentAnchor && anchor.x < parentAnchor.x;
+      element.classList.toggle('left', isOnLeft);
+      const offset = isBig ? pixelRadius * 0.75 : 0;
+      const point = anchor && { x: isOnLeft ? anchor.x - offset - label.width : anchor.x + offset, y: anchor.y };
+      if (point) placed.textLeft = point.x;
+      const isFree = (y: number): boolean =>
+        !!point &&
+        !used.some(
+          (other) =>
+            Math.abs(other.y - y) < LINE_HEIGHT &&
+            point.x < other.x + other.width &&
+            other.x < point.x + label.width,
+        );
+      // next to its parent a label may move by one line instead of being hidden
+      const lineShifts = parentAnchor ? [0, -LINE_HEIGHT, LINE_HEIGHT] : [0];
+      const lineShift = point ? lineShifts.find((shift) => isFree(point.y + shift)) : undefined;
       const isShown =
         label.isVisible &&
+        !placed.isCovered &&
+        lineShift !== undefined &&
         pixelRadius < (label.targetId === focusId ? MAX_LABELLED_FOCUS_RADIUS : MAX_LABELLED_RADIUS) &&
         point !== null &&
         point.x > -20 &&
         point.x < width &&
         point.y > 0 &&
-        point.y < height &&
-        !used.some(
-          (other) =>
-            Math.abs(other.y - point.y) < LINE_HEIGHT &&
-            point.x < other.x + other.width &&
-            other.x < point.x + label.width,
-        );
+        point.y < height;
       if (isShown) {
+        point.y += lineShift;
+        element.classList.toggle('shifted', lineShift !== 0);
         used.push({ ...point, width: label.width });
-        element.style.transform = `translate(${point.x.toFixed(1)}px,${(point.y - 10).toFixed(1)}px)`;
+        const x = isOnLeft ? `calc(${(point.x + label.width).toFixed(1)}px - 100%)` : `${point.x.toFixed(1)}px`;
+        element.style.transform = `translate(${x},${(point.y - 10).toFixed(1)}px)`;
       }
       element.style.visibility = isShown ? 'visible' : 'hidden';
+      element.style.opacity = isShown ? '1' : '0';
     }
   }
 
@@ -72,20 +104,40 @@ export class LabelLayer {
   pick(x: number, y: number): string | null {
     let bestDistance = PICK_RADIUS;
     let targetId: string | null = null;
-    for (const { label, element, anchor } of this.placed) {
-      if (!anchor || !label.isVisible || label.targetId === null) continue;
+    for (const { label, element, anchor, textLeft, pixelRadius, isCovered } of this.placed) {
+      if (!anchor || !label.isVisible || isCovered || label.targetId === null) continue;
       const isOnText =
-        x > anchor.x &&
-        x < anchor.x + label.width &&
+        x > textLeft &&
+        x < textLeft + label.width &&
         Math.abs(y - anchor.y) < 16 &&
         element.style.visibility === 'visible';
-      const distance = isOnText ? 0 : Math.hypot(anchor.x - x, anchor.y - y);
+      // inside the disc of a large body the distance is 0 at the centre and 1 at the edge
+      const centerDistance = Math.hypot(anchor.x - x, anchor.y - y);
+      const isOnDisc = centerDistance < pixelRadius;
+      const distance = isOnText ? 0 : isOnDisc ? centerDistance / pixelRadius : centerDistance;
       if (distance < bestDistance) {
         bestDistance = distance;
         targetId = label.targetId;
       }
     }
     return targetId;
+  }
+
+  private isCovered({ anchor, cameraDistance }: PlacedLabel): boolean {
+    return (
+      !!anchor &&
+      this.placed.some(
+        (other) =>
+          other.anchor &&
+          other.label.isVisible &&
+          other.cameraDistance < cameraDistance &&
+          Math.hypot(other.anchor.x - anchor.x, other.anchor.y - anchor.y) < other.pixelRadius,
+      )
+    );
+  }
+
+  private anchorOf(targetId: string): ScreenPoint | null {
+    return this.placed.find(({ label }) => label.targetId === targetId)?.anchor ?? null;
   }
 
   private project(position: Vector3, camera: PerspectiveCamera, width: number, height: number): ScreenPoint | null {

@@ -15,7 +15,7 @@ Weltraumsimulator für den Browser. Heute: das Sonnensystem. Ziel: von Planeten-
 
 | Befehl | Zweck |
 |---|---|
-| `start.cmd` (Doppelklick) oder `.\start.ps1` | startet alles und öffnet den Browser |
+| `start.cmd` (Doppelklick) oder `.\start.ps1` | startet alles und öffnet den Browser, auch wenn der Server schon läuft |
 | `npm install` | einmalig, erledigt `start.ps1` bei Bedarf selbst |
 | `npm run dev` | Entwickeln, http://localhost:5173 |
 | `npm run build` | Typprüfung und fertige Seite in `dist/`, läuft in jedem Ordner eines Webservers |
@@ -45,7 +45,11 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Maßstab doppelt vorhanden:** `distance()`/`place()` und `SCALE_GLSL` in `display-scale.ts`. Immer gemeinsam ändern.
 - **Maßstab 0 ist der Standard** (logarithmisch, Körper vergrößert) und hat keinen eigenen Knopf. Zurück führen „Alle“ oder ein zweiter Klick auf den aktiven Maßstab.
 - **Bereiche sind Zoomstufen**, keine Ebenen: Im logarithmischen Maßstab passt auch das Universum in die Szene. Beim Zoomen wechselt der Bereich von selbst (`followRegion` in `app.ts`), bei 1:1 gibt es nur das Sonnensystem.
-- **Details hängen am Zoom:** `isWorthShowing` zeigt Monde und Namen erst, wenn sie am Bildschirm weit genug auseinander liegen.
+- **Details hängen am Zoom:** `isWorthShowing` zeigt Monde und Namen erst, wenn sie am Bildschirm weit genug auseinander liegen. Alle Monde haben dieselbe Zoomgrenze (`MAX_MOON_VIEW_DISTANCE`), egal was gewählt ist.
+- **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`.
+- **Blick von innen** (`insideTargetId`): Kamera im Mittelpunkt, Körper ausgeblendet, Zoom ändert das Sichtfeld. Nur mit echten Abständen (Maßstab 1 oder 2), weil sonst die Richtungen nicht stimmen. Ohne „Mitdrehen“ stehen die Sterne fest, mit dreht sich der Himmel, höchstens 1 Stunde pro Sekunde.
+- **Orbits hängen am Zoom:** `orbitOpacity` blendet sie nah an einem Körper aus und wenn sie am Bildschirm winzig sind.
+- **Oberflächenbilder** (`objects/surface-map.ts`) werden erst beim Heranzoomen geladen, bis dahin gilt das berechnete Muster im Shader.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
 - **Achsen:** Ekliptik ist die x-z-Ebene, y zeigt nach oben.
 
@@ -64,13 +68,15 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 | Aktion | PC | Smartphone |
 |---|---|---|
-| Drehen (in 2D: verschieben) | Ziehen | Ein Finger |
-| Zoomen | Mausrad, `+` `-` | Zwei Finger |
-| Verschieben in 3D | Rechte Maustaste oder Umschalt + Ziehen | Zwei Finger |
-| Von 2D nach 3D | Mittlere Maustaste, gedrückt ziehen dreht gleich weiter | Knopf |
-| Hinfliegen | Klick auf Körper oder Namen | Antippen |
+| Zoomen, hinein zum Körper unter dem Zeiger, sonst zum angeklickten | Mausrad, `+` `-` | Zwei Finger (zum angetippten) |
+| Drehen (wechselt in 2D zu 3D) | Rechte Maustaste gedrückt ziehen | Ein Finger (in 2D: verschieben, 3D über Knopf) |
+| Verschieben | Mausrad gedrückt ziehen | Zwei Finger |
+| Infos anzeigen, Ansicht bleibt | Linksklick auf Körper oder Namen | Antippen |
+| Hinfliegen | Planetenliste oder „Hinfliegen“ in der Infokarte | ebenso |
+| Von einem Körper aus umsehen | „Von hier aus umsehen“ in der Infokarte, zurück mit „Verlassen“ oder `Esc` | ebenso |
 | Play/Pause | Leertaste | Knopf |
-| Tempo | Pfeil links/rechts | Regler |
+| Tempo | Pfeil links/rechts, Regler, `−` `+` | Regler, `−` `+` |
+| Zu heute | „Heute“ (Tempo bleibt), „Jetzt“ (in Echtzeit) | ebenso |
 | Gesamtansicht | `Esc` oder „Alle“ | „Alle“ |
 
 ## Genauigkeit und Grenzen
@@ -80,7 +86,8 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Achsdrehung: bis 1 Tag pro Sekunde bei allen exakt. Darüber wird nur verlangsamt, was sonst flimmert (mehr als 2,5 Umdrehungen pro Sekunde). Monde bleiben immer im Takt ihrer Bahn. Halley dreht sich nicht.
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.
 - Musik entsteht live im Browser (`engine/music.ts`), ohne Dateien und Lizenzen. Sie ist von Anfang an ein, hörbar aber erst nach dem ersten Klick oder Tastendruck, weil Browser das verlangen.
-- Sterne, Asteroiden und alle Oberflächen außer der Erde sind illustrativ.
+- Planetenbilder und Mond: Solar System Scope, CC BY 4.0, angepasst (4096 × 2048, Mond 3840 × 1920, Uranus und Neptun 2048 × 1024). Die Quelle muss genannt bleiben, sie steht im Zeitreise-Dialog.
+- Sterne, Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
 ## Testen
 
@@ -89,6 +96,7 @@ In der Konsole steht `SIM` bereit:
 ```js
 SIM.goTo('Saturn', { card: true })
 SIM.showRegion('milky-way', { card: true })
+SIM.lookAroundFrom('Mars')              // Blick vom Mittelpunkt aus
 SIM.setScaleMode(2)                    // 0 Standard, 1 Abstände 1:1, 2 Alles 1:1
 SIM.setDimension(2)                    // 2 oder 3
 SIM.jumpTo(Date.parse('1986-02-09'), 'Halley')

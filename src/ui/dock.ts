@@ -15,7 +15,9 @@ interface DockOptions {
   showAll(): void;
   togglePlay(): void;
   jumpToNow(): void;
+  jumpToToday(): void;
   setRate(rateIndex: number): void;
+  changeRate(step: number): void;
   openTimeDialog(): void;
 }
 
@@ -47,6 +49,9 @@ export function createDock(options: DockOptions): Dock {
   rateSlider.addEventListener('input', () => options.setRate(Number(rateSlider.value)));
   onClick('#play', () => options.togglePlay());
   onClick('#now', () => options.jumpToNow());
+  onClick('#today', () => options.jumpToToday());
+  onClick('#slower', () => options.changeRate(-1));
+  onClick('#faster', () => options.changeRate(1));
   onClick('#date', () => options.openTimeDialog());
 
   let scrolledToChip: string | undefined;
@@ -63,8 +68,8 @@ export function createDock(options: DockOptions): Dock {
 
   return {
     refresh(state) {
-      markPressed('#chips', state.card === 'target' ? state.focusId : '');
-      const isEverythingShown = state.card !== 'target' && state.regionId === options.homeRegionId;
+      markPressed('#chips', state.isTargetFocused ? state.focusId : '');
+      const isEverythingShown = !state.isTargetFocused && state.regionId === options.homeRegionId;
       query('#all').setAttribute('aria-pressed', String(isEverythingShown));
       regionMenu.refresh(state.regionId);
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);

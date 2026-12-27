@@ -16,7 +16,9 @@
 </header>
 <section id="card" class="pan" hidden>
   <h2></h2><button class="x" id="close" aria-label="Schließen">×</button><p></p><dl></dl><button class="link" id="shortcut"></button>
+  <div id="card-actions"><button id="fly">Hinfliegen</button><button id="look-around" title="Setzt dich in die Mitte des Himmelskörpers">Von hier aus umsehen</button></div>
 </section>
+<div id="viewpoint" class="pan" hidden><span></span><button id="corotate" aria-pressed="false" title="Der Himmel dreht sich wie für jemanden, der dort steht">Mitdrehen</button><button id="leave">Verlassen</button></div>
 <div id="dock" class="pan">
   <div id="targets">
     <div id="region">
@@ -29,14 +31,14 @@
   <div id="ctl">
     <button id="play" aria-label="Abspielen oder anhalten"><svg viewBox="0 0 24 24"><path/></svg></button>
     <button id="date" aria-label="Zeitreise: Datum wählen"><b></b><span></span></button>
-    <button id="now">Jetzt</button>
-    <div id="spd"><label for="rate"></label><input id="rate" type="range" step="1"></div>
+    <div id="jumps"><button id="today" title="Zum heutigen Tag, das Tempo bleibt">Heute</button><button id="now" title="Zum jetzigen Moment, in Echtzeit">Jetzt</button></div>
+    <div id="spd"><label for="rate"></label><button id="slower" aria-label="Eine Stufe zurück">−</button><input id="rate" type="range" step="1"><button id="faster" aria-label="Eine Stufe vor">+</button></div>
   </div>
 </div>
 <div id="toast" class="pan" role="status"></div>
 <dialog id="sheet" class="pan">
   <h2>Zeitreise</h2><button class="x" id="sx" aria-label="Schließen">×</button>
-  <form id="tf"><input id="when" type="datetime-local" aria-label="Datum und Uhrzeit"><button class="go">Hinreisen</button></form>
+  <form id="tf"><input id="when" type="datetime-local" aria-label="Datum und Uhrzeit"><button class="go">Hinreisen</button><button type="button" id="sheet-today">Heute</button></form>
   <h3>Als Nächstes am Himmel</h3><div id="next"></div>
   <h3>Große Momente</h3><div id="past"></div>
   <p id="note"></p>

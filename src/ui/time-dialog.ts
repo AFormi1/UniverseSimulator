@@ -8,6 +8,7 @@ interface TimeDialogOptions {
   moments: readonly Moment[];
   note: string;
   jumpTo(timeMs: number, targetId?: string): void;
+  jumpToToday(): void;
 }
 
 export interface TimeDialog {
@@ -42,6 +43,10 @@ export function createTimeDialog(options: TimeDialogOptions): TimeDialog {
   showMoments(query('#past'), options.moments, options.jumpTo);
 
   onClick('#sx', () => dialog.close());
+  onClick('#sheet-today', () => {
+    dialog.close();
+    options.jumpToToday();
+  });
   onClick('#sheet', (event) => {
     if (event.target === dialog) dialog.close();
   });

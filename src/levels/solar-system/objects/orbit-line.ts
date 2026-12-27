@@ -54,13 +54,14 @@ export function createOrbitLine(
     { ...scaleUniforms, ...uniforms },
     GLOW_OPTIONS,
   );
-  addObject(scene, new Line(geometry, material));
+  const line = addObject(scene, new Line(geometry, material));
 
   return {
     // the glowing trail follows the body along the line
     update(timeMs, opacity) {
       uniforms.ph.value = ((((timeMs - startMs) / periodMs) % 1) + 1) % 1;
       uniforms.al.value = opacity;
+      line.visible = opacity > 0.005;
     },
   };
 }

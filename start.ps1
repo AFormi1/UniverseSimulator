@@ -1,6 +1,20 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
+# a second server would fail, so the page of the running one is opened instead
+$url = 'http://localhost:5173/'
+try {
+    $page = Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 3
+    $isRunning = $page.Content.Contains('<title>Sonnensystem live</title>')
+} catch {
+    $isRunning = $false
+}
+if ($isRunning) {
+    Write-Host 'Der Server laeuft schon, der Browser oeffnet sich.'
+    Start-Process $url
+    exit 0
+}
+
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
     Write-Host 'Node.js fehlt. Bitte zuerst installieren: https://nodejs.org'
     exit 1

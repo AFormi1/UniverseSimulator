@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three';
 import type { Pose, Transition } from './level';
 import { DEG_TO_RAD, mix } from './math';
 import { prefersReducedMotion } from './motion';
@@ -13,7 +13,12 @@ export const OVERVIEW_AZIMUTH = 0.6;
 // not 0, where the camera's up direction is undefined
 export const FLAT_POLAR_ANGLE = 1e-4;
 
+const MIN_POLAR_ANGLE = 0.03;
 const MAX_POLAR_ANGLE = 3.1;
+const INSIDE_FIELD_OF_VIEW = 60;
+const MIN_FIELD_OF_VIEW = 0.5;
+const MAX_FIELD_OF_VIEW = 100;
+const INSIDE_NEAR = 1e-4;
 
 const shortestTurn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -24,6 +29,7 @@ interface Flight extends Pose {
   readonly fromPolarAngle: number;
   readonly fromAzimuth: number;
   readonly fromPan: Vector3;
+  onLanded?(): void;
 }
 
 export class CameraRig {
@@ -35,6 +41,10 @@ export class CameraRig {
   // the point the camera looks at, it is drawn at the origin
   readonly origin = new Vector3();
   private readonly center = new Vector3();
+  // the camera sits at its target and looks around instead of circling it
+  private isInsideTarget = false;
+  // the look angles are relative to this rotation, null stands for the fixed stars
+  private lookFrame: Quaternion | null = null;
   private flight: Flight | null = null;
   private transition: ((nowMs: number) => void) | null = null;
   private viewOffset: number | null = null;
@@ -44,6 +54,38 @@ export class CameraRig {
 
   get isFlying(): boolean {
     return this.flight !== null;
+  }
+
+  get isInside(): boolean {
+    return this.isInsideTarget;
+  }
+
+  // looks along the given direction from the target itself
+  enterInside(direction: Vector3): void {
+    this.isInsideTarget = true;
+    this.lookFrame = null;
+    this.pan.set(0, 0, 0);
+    this.camera.fov = INSIDE_FIELD_OF_VIEW;
+    this.setLookDirection(direction);
+  }
+
+  leaveInside(): void {
+    this.setLookFrame(null);
+    this.isInsideTarget = false;
+    this.camera.fov = FIELD_OF_VIEW;
+  }
+
+  // keeps looking in the same direction
+  setLookFrame(frame: Quaternion | null): void {
+    const direction = this.lookDirection();
+    if (this.lookFrame) direction.applyQuaternion(this.lookFrame);
+    this.lookFrame = frame && frame.clone();
+    if (this.lookFrame) direction.applyQuaternion(this.lookFrame.clone().invert());
+    this.setLookDirection(direction);
+  }
+
+  updateLookFrame(frame: Quaternion): void {
+    this.lookFrame?.copy(frame);
   }
 
   // bottomInset is the screen space covered by the controls
@@ -60,7 +102,8 @@ export class CameraRig {
     return (radius / (HALF_FIELD_TANGENT * Math.max(0.55, aspect))) * 0.95;
   }
 
-  flyTo(pose: Pose): void {
+  // onLanded is only called when the flight is not interrupted
+  flyTo(pose: Pose, onLanded?: () => void): void {
     this.flight = {
       distance: pose.distance,
       polarAngle: pose.polarAngle,
@@ -71,6 +114,7 @@ export class CameraRig {
       fromPolarAngle: this.polarAngle,
       fromAzimuth: this.azimuth,
       fromPan: this.pan.clone(),
+      onLanded,
     };
   }
 
@@ -86,6 +130,18 @@ export class CameraRig {
     if (!this.flight) return;
     this.flight = null;
     this.pan.copy(this.origin).sub(focusPosition);
+  }
+
+  // follows another position without the picture jumping
+  retarget(focusPosition: Vector3): void {
+    this.center.copy(focusPosition);
+    this.pan.copy(this.origin).sub(focusPosition);
+  }
+
+  // the target moves to the middle faster than the camera comes closer
+  zoomToTarget(factor: number): void {
+    this.pan.multiplyScalar(factor * factor);
+    this.zoom(factor);
   }
 
   startTransition(apply: Transition): void {
@@ -138,13 +194,21 @@ export class CameraRig {
       this.center.copy(focusPosition);
     }
     this.origin.copy(this.center).add(this.pan);
+    if (flight && !this.flight) flight.onLanded?.();
   }
 
   update(deltaSeconds: number, minDistance: number, maxDistance: number): void {
     this.distance = Math.min(maxDistance, Math.max(minDistance, this.distance));
-    this.camera.position.setFromSphericalCoords(this.distance, this.polarAngle, this.azimuth);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.near = this.distance * 0.03;
+    if (this.isInsideTarget) {
+      this.camera.position.set(0, 0, 0);
+      this.camera.lookAt(this.lookDirection());
+      if (this.lookFrame) this.camera.quaternion.premultiply(this.lookFrame);
+      this.camera.near = INSIDE_NEAR;
+    } else {
+      this.camera.position.setFromSphericalCoords(this.distance, this.polarAngle, this.azimuth);
+      this.camera.lookAt(0, 0, 0);
+      this.camera.near = this.distance * 0.03;
+    }
     this.viewOffset =
       this.viewOffset === null || prefersReducedMotion
         ? this.targetViewOffset
@@ -155,11 +219,17 @@ export class CameraRig {
   }
 
   rotateBy(dx: number, dy: number): void {
-    this.azimuth -= dx * 0.006;
-    this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(0.03, this.polarAngle - dy * 0.006));
+    // from inside the sky follows the pointer, which is the opposite turn
+    const radiansPerPixel = this.isInsideTarget ? (-this.camera.fov * DEG_TO_RAD) / this.height : 0.006;
+    this.azimuth -= dx * radiansPerPixel;
+    this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(MIN_POLAR_ANGLE, this.polarAngle - dy * radiansPerPixel));
   }
 
   panBy(dx: number, dy: number): void {
+    if (this.isInsideTarget) {
+      this.rotateBy(dx, dy);
+      return;
+    }
     const unitsPerPixel = (this.distance * 2 * HALF_FIELD_TANGENT) / this.height;
     const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
     const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
@@ -167,7 +237,22 @@ export class CameraRig {
   }
 
   zoom(factor: number): void {
+    if (this.isInsideTarget) {
+      this.camera.fov = Math.min(MAX_FIELD_OF_VIEW, Math.max(MIN_FIELD_OF_VIEW, this.camera.fov * factor));
+      return;
+    }
     this.flight = null;
     this.distance *= factor;
+  }
+
+  // the angles describe where the camera would circle, so it looks the opposite way
+  private lookDirection(): Vector3 {
+    return new Vector3().setFromSphericalCoords(1, this.polarAngle, this.azimuth).negate();
+  }
+
+  private setLookDirection(direction: Vector3): void {
+    const angles = new Spherical().setFromVector3(direction.clone().negate());
+    this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(MIN_POLAR_ANGLE, angles.phi));
+    this.azimuth = angles.theta;
   }
 }
