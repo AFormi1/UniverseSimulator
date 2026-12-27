@@ -24,12 +24,25 @@ export interface TimeShortcut {
   readonly timeMs: number;
 }
 
-export interface LevelAction {
-  readonly label: string;
-  readonly title: string;
-  readonly message: string;
-  readonly rateIndex: number;
-  start(timeMs: number): void;
+// how the background music sounds
+export interface Mood {
+  readonly rootHz: number;
+  // semitones above the root that fit together
+  readonly scale: readonly number[];
+  // cutoff of the filter for the chords
+  readonly brightnessHz: number;
+  // average pause between two bell notes
+  readonly bellSeconds: number;
+}
+
+// a part of space that can be shown as a whole
+export interface Region {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  // in scene units at the default scale
+  readonly radius: number;
+  readonly facts: readonly Fact[];
 }
 
 export interface TimeRange {
@@ -58,14 +71,15 @@ export interface LevelLabel {
 
 export interface LevelFrame {
   readonly timeMs: number;
-  readonly spinTimeMs: number;
+  // simulated seconds per real second, 0 while paused
+  readonly timeRate: number;
   readonly deltaSeconds: number;
   readonly focusId: string;
-  readonly isCardOpen: boolean;
+  // false while the level is looked at as a whole
+  readonly isTargetFocused: boolean;
   readonly origin: Vector3;
   readonly camera: PerspectiveCamera;
   readonly cameraDistance: number;
-  notify(message: string): void;
 }
 
 export type Transition = (progress: number) => void;
@@ -75,13 +89,15 @@ export interface Level {
   readonly scene: Scene;
   readonly targets: readonly FocusTarget[];
   readonly homeTargetId: string;
-  readonly overviewRadius: number;
+  // in the order of the menu
+  readonly regions: readonly Region[];
+  readonly homeRegionId: string;
   readonly maxDistance: number;
+  // scales that can be switched on instead of the default one
   readonly scaleModes: readonly string[];
   readonly timeRange: TimeRange;
   readonly moments: readonly Moment[];
   readonly timeNote: string;
-  readonly action: LevelAction;
   readonly labels: readonly LevelLabel[];
 
   findUpcomingMoments(timeMs: number): Moment[];
@@ -92,7 +108,8 @@ export interface Level {
   createScaleTransition(mode: number): Transition;
   createFlattenTransition(isFlat: boolean): Transition;
   updateObjects(frame: LevelFrame): void;
+  // a null target stands for the region as a whole
+  moodOf(targetId: string | null, regionId: string): Mood;
   factsOf(targetId: string, timeMs: number): Fact[];
   shortcutOf(targetId: string, timeMs: number): TimeShortcut | null;
-  handleTimeJump(): void;
 }

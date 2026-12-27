@@ -10,15 +10,22 @@
 <div id="labels"></div>
 <header id="top">
   <h1></h1>
-  <button id="action" class="pan"></button>
   <div class="seg pan" id="scale" role="group" aria-label="Maßstab"></div>
   <div class="seg pan" id="dim" role="group" aria-label="Ansicht"><button data-v="3">3D</button><button data-v="2">2D</button></div>
+  <button id="music" class="pan" aria-label="Musik" aria-pressed="true" title="Musik ein oder aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg></button>
 </header>
 <section id="card" class="pan" hidden>
   <h2></h2><button class="x" id="close" aria-label="Schließen">×</button><p></p><dl></dl><button class="link" id="shortcut"></button>
 </section>
 <div id="dock" class="pan">
-  <div id="chips"></div>
+  <div id="targets">
+    <div id="region">
+      <button id="region-toggle" aria-haspopup="menu" aria-expanded="false" title="Bereich wählen"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <div id="region-menu" class="pan" role="menu" aria-label="Bereich" hidden></div>
+    </div>
+    <button id="all" data-v="">Alle</button>
+    <div id="chips"></div>
+  </div>
   <div id="ctl">
     <button id="play" aria-label="Abspielen oder anhalten"><svg viewBox="0 0 24 24"><path/></svg></button>
     <button id="date" aria-label="Zeitreise: Datum wählen"><b></b><span></span></button>

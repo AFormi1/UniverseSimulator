@@ -15,31 +15,16 @@ export const RATES: readonly { label: string; secondsPerSecond: number }[] = [
 
 export const MAX_RATE_INDEX = RATES.length - 1;
 
-// above this rate rotation is slowed down so that nothing flickers
-const MAX_EXACT_SPIN_RATE = 21600;
-const SLOWED_SPIN_RATE = 12000;
+// simulated seconds per real second, 0 while paused
+export const timeRate = (state: AppState): number =>
+  state.isPlaying ? Math.sign(state.rateIndex || 1) * RATES[Math.abs(state.rateIndex)].secondsPerSecond : 0;
 
-export class Clock {
-  spinTimeMs: number;
-
-  constructor(timeMs: number) {
-    this.spinTimeMs = timeMs;
-  }
-
-  // returns true when the time has just run into a limit of the range
-  advance(state: AppState, deltaSeconds: number, range: TimeRange): boolean {
-    const rate = Math.sign(state.rateIndex || 1) * RATES[Math.abs(state.rateIndex)].secondsPerSecond;
-    let hasReachedLimit = false;
-    if (state.isPlaying) {
-      state.timeMs += deltaSeconds * 1e3 * rate;
-      if (state.timeMs < range.minMs || state.timeMs > range.maxMs) {
-        state.timeMs = Math.min(range.maxMs, Math.max(range.minMs, state.timeMs));
-        state.isPlaying = false;
-        hasReachedLimit = true;
-      }
-    }
-    if (!state.isPlaying || Math.abs(rate) <= MAX_EXACT_SPIN_RATE) this.spinTimeMs = state.timeMs;
-    else this.spinTimeMs += deltaSeconds * 1e3 * Math.sign(rate) * SLOWED_SPIN_RATE;
-    return hasReachedLimit;
-  }
+// returns true when the time has just run into a limit of the range
+export function advanceTime(state: AppState, deltaSeconds: number, range: TimeRange): boolean {
+  if (!state.isPlaying) return false;
+  const timeMs = state.timeMs + deltaSeconds * 1e3 * timeRate(state);
+  state.timeMs = Math.min(range.maxMs, Math.max(range.minMs, timeMs));
+  if (state.timeMs === timeMs) return false;
+  state.isPlaying = false;
+  return true;
 }

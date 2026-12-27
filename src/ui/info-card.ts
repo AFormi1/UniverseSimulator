@@ -1,4 +1,4 @@
-import type { Fact, FocusTarget, TimeShortcut } from '../engine/level';
+import type { Fact, FocusTarget, Region, TimeShortcut } from '../engine/level';
 import { onClick, query } from './dom';
 
 interface InfoCardOptions {
@@ -7,7 +7,7 @@ interface InfoCardOptions {
 }
 
 export interface InfoCard {
-  show(target: FocusTarget | null): void;
+  show(subject: FocusTarget | Region | null): void;
   showFacts(facts: readonly Fact[], shortcut: TimeShortcut | null): void;
 }
 
@@ -24,10 +24,10 @@ export function createInfoCard(options: InfoCardOptions): InfoCard {
 
   return {
     // null hides the card
-    show(target) {
-      card.hidden = !target;
-      title.textContent = target?.name ?? '';
-      description.textContent = target?.description ?? '';
+    show(subject) {
+      card.hidden = !subject;
+      title.textContent = subject?.name ?? '';
+      description.textContent = subject?.description ?? '';
     },
     showFacts(facts, shortcut) {
       // rows are only rebuilt when their number changes

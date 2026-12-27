@@ -1,12 +1,14 @@
 import { Body, GeoMoon, HelioVector, JupiterMoons, RotationAxis } from 'astronomy-engine';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { DAY_MS, DEG_TO_RAD } from '../../engine/math';
-import type { CelestialBody, JupiterMoonName, KeplerElements } from './data/bodies';
+import type { CelestialBody, JupiterMoonName, KeplerElements, Spin } from './data/bodies';
 
 export const AU_KM = 149597870.7;
 export const LIGHT_SECONDS_PER_AU = 499.0048;
 // orbits above this eccentricity need special care around perihelion
 export const HIGH_ECCENTRICITY = 0.8;
+
+const J2000_MS = Date.UTC(2000, 0, 1, 12);
 
 // obliquity of the ecliptic in radians
 const OBLIQUITY = 0.4090928;
@@ -71,15 +73,38 @@ export function createMoonEphemeris(timeMs: number): (body: CelestialBody) => Ve
   };
 }
 
-export function rotationAt(bodyId: string, timeMs: number): Quaternion {
-  const axis = RotationAxis(bodyId as Body, new Date(timeMs));
-  const pole = toEcliptic(axis.north).normalize();
-  const node = toEcliptic({ x: -axis.north.y, y: axis.north.x, z: 0 }).normalize();
-  const spin = axis.spin * DEG_TO_RAD;
+// turns the x axis of a body to its prime meridian and the y axis to its north pole
+export function basisRotation(meridian: Vector3, pole: Vector3): Quaternion {
+  const side = new Vector3().crossVectors(meridian, pole).normalize();
+  const alignedMeridian = new Vector3().crossVectors(pole, side);
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(alignedMeridian, pole, side));
+}
+
+function axisAt(bodyId: string, spin: Spin, timeMs: number): { north: Vector3; spinDeg: number } {
+  if (spin.source === 'engine') {
+    const axis = RotationAxis(bodyId as Body, new Date(timeMs));
+    return { north: new Vector3(axis.north.x, axis.north.y, axis.north.z), spinDeg: axis.spin };
+  }
+  const rightAscension = spin.poleRightAscensionDeg * DEG_TO_RAD;
+  const declination = spin.poleDeclinationDeg * DEG_TO_RAD;
+  return {
+    north: new Vector3(
+      Math.cos(declination) * Math.cos(rightAscension),
+      Math.cos(declination) * Math.sin(rightAscension),
+      Math.sin(declination),
+    ),
+    spinDeg: spin.meridianDeg + (((timeMs - J2000_MS) / DAY_MS / spin.periodDays) % 1) * 360,
+  };
+}
+
+export function rotationAt(bodyId: string, spin: Spin, timeMs: number): Quaternion {
+  const { north, spinDeg } = axisAt(bodyId, spin, timeMs);
+  const pole = toEcliptic(north).normalize();
+  const node = toEcliptic({ x: -north.y, y: north.x, z: 0 }).normalize();
+  const spinAngle = spinDeg * DEG_TO_RAD;
   const meridian = node
     .clone()
-    .multiplyScalar(Math.cos(spin))
-    .addScaledVector(new Vector3().crossVectors(pole, node), Math.sin(spin));
-  const side = new Vector3().crossVectors(meridian, pole);
-  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(meridian, pole, side));
+    .multiplyScalar(Math.cos(spinAngle))
+    .addScaledVector(new Vector3().crossVectors(pole, node), Math.sin(spinAngle));
+  return basisRotation(meridian, pole);
 }

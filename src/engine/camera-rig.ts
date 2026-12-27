@@ -13,6 +13,10 @@ export const OVERVIEW_AZIMUTH = 0.6;
 // not 0, where the camera's up direction is undefined
 export const FLAT_POLAR_ANGLE = 1e-4;
 
+const MAX_POLAR_ANGLE = 3.1;
+
+const shortestTurn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
 interface Flight extends Pose {
   progress: number;
   readonly fromCenter: Vector3;
@@ -57,11 +61,10 @@ export class CameraRig {
   }
 
   flyTo(pose: Pose): void {
-    const turn = Math.atan2(Math.sin(pose.azimuth - this.azimuth), Math.cos(pose.azimuth - this.azimuth));
     this.flight = {
       distance: pose.distance,
       polarAngle: pose.polarAngle,
-      azimuth: this.azimuth + turn,
+      azimuth: this.azimuth + shortestTurn(this.azimuth, pose.azimuth),
       progress: prefersReducedMotion ? 1 : 0,
       fromCenter: this.center.clone(),
       fromDistance: this.distance,
@@ -91,6 +94,19 @@ export class CameraRig {
       const linear = prefersReducedMotion ? 1 : Math.min(1, (nowMs - startMs) / TRANSITION_MS);
       apply(linear * linear * (3 - 2 * linear));
       if (linear === 1) this.transition = null;
+    };
+  }
+
+  // only adds to the angles, so the user can rotate during the turn
+  createTurn(polarAngle: number, azimuth: number): Transition {
+    const polarChange = polarAngle - this.polarAngle;
+    const azimuthChange = shortestTurn(this.azimuth, azimuth);
+    let previousProgress = 0;
+    return (progress) => {
+      const step = progress - previousProgress;
+      previousProgress = progress;
+      this.polarAngle = Math.min(MAX_POLAR_ANGLE, this.polarAngle + polarChange * step);
+      this.azimuth += azimuthChange * step;
     };
   }
 
@@ -140,7 +156,7 @@ export class CameraRig {
 
   rotateBy(dx: number, dy: number): void {
     this.azimuth -= dx * 0.006;
-    this.polarAngle = Math.min(3.1, Math.max(0.03, this.polarAngle - dy * 0.006));
+    this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(0.03, this.polarAngle - dy * 0.006));
   }
 
   panBy(dx: number, dy: number): void {

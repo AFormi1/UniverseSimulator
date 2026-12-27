@@ -1,13 +1,18 @@
 import { MAX_RATE_INDEX, RATES } from '../engine/clock';
-import type { FocusTarget } from '../engine/level';
+import type { FocusTarget, Region } from '../engine/level';
 import { prefersReducedMotion } from '../engine/motion';
 import type { AppState } from '../engine/state';
 import { markPressed, onButtonPick, onClick, query } from './dom';
 import { formatDate, formatWeekdayTime } from './format';
+import { createRegionMenu } from './region-menu';
 
 interface DockOptions {
   targets: readonly FocusTarget[];
+  regions: readonly Region[];
+  homeRegionId: string;
   selectTarget(targetId: string): void;
+  selectRegion(regionId: string): void;
+  showAll(): void;
   togglePlay(): void;
   jumpToNow(): void;
   setRate(rateIndex: number): void;
@@ -29,12 +34,12 @@ const rateDescription = (rateIndex: number): string =>
 
 export function createDock(options: DockOptions): Dock {
   const chips = query('#chips');
-  chips.innerHTML =
-    '<button data-v="">Alle</button>' +
-    options.targets
-      .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
-      .join('');
+  chips.innerHTML = options.targets
+    .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
+    .join('');
   onButtonPick('#chips', (id) => options.selectTarget(id));
+  onClick('#all', () => options.showAll());
+  const regionMenu = createRegionMenu({ regions: options.regions, selectRegion: (id) => options.selectRegion(id) });
 
   const rateSlider = query<HTMLInputElement>('#rate');
   rateSlider.min = String(-MAX_RATE_INDEX);
@@ -47,8 +52,9 @@ export function createDock(options: DockOptions): Dock {
   let scrolledToChip: string | undefined;
   const scrollToPressedChip = (): void => {
     const chip = document.querySelector<HTMLButtonElement>('#chips [aria-pressed=true]');
-    if (!chip || chip.dataset.v === scrolledToChip) return;
-    scrolledToChip = chip.dataset.v;
+    if (chip?.dataset.v === scrolledToChip) return;
+    scrolledToChip = chip?.dataset.v;
+    if (!chip) return;
     chips.scrollTo({
       left: chip.offsetLeft - chips.offsetLeft - chips.clientWidth / 2 + chip.offsetWidth / 2,
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -57,7 +63,10 @@ export function createDock(options: DockOptions): Dock {
 
   return {
     refresh(state) {
-      markPressed('#chips', state.isCardOpen ? state.focusId : '');
+      markPressed('#chips', state.card === 'target' ? state.focusId : '');
+      const isEverythingShown = state.card !== 'target' && state.regionId === options.homeRegionId;
+      query('#all').setAttribute('aria-pressed', String(isEverythingShown));
+      regionMenu.refresh(state.regionId);
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);
       rateSlider.value = String(state.rateIndex);
       query('#spd label').textContent = rateDescription(state.rateIndex);

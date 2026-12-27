@@ -1,6 +1,3 @@
-uniform float al;
-uniform vec3 col;
-
 void main() {
-  gl_FragColor = vec4(col * al, 1.);
+  gl_FragColor = vec4(vec3(.13), 1.);
 }

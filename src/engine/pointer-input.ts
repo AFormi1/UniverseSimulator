@@ -4,10 +4,13 @@ export interface PointerActions {
   pan(dx: number, dy: number): void;
   zoom(factor: number): void;
   tap(x: number, y: number): void;
+  pressMiddleButton(): void;
   isDragPanning(): boolean;
 }
 
 const TAP_TOLERANCE = 6;
+const MAIN_BUTTON = 0;
+const MIDDLE_BUTTON = 1;
 
 export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerActions): void {
   const pointers = new Map<number, [x: number, y: number]>();
@@ -19,6 +22,11 @@ export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerAc
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
     if (pointers.size === 1) movedDistance = 0;
     pinchDistance = 0;
+    if (event.button === MIDDLE_BUTTON) actions.pressMiddleButton();
+  });
+  // keeps the browser from starting its automatic scrolling
+  canvas.addEventListener('mousedown', (event) => {
+    if (event.button === MIDDLE_BUTTON) event.preventDefault();
   });
 
   canvas.addEventListener('pointermove', (event) => {
@@ -46,7 +54,8 @@ export function attachPointerInput(canvas: HTMLCanvasElement, actions: PointerAc
 
   const release = (event: PointerEvent): void => {
     const wasDown = pointers.delete(event.pointerId);
-    if (wasDown && event.type === 'pointerup' && movedDistance < TAP_TOLERANCE && !pointers.size) {
+    const isClick = event.type === 'pointerup' && event.button === MAIN_BUTTON;
+    if (wasDown && isClick && movedDistance < TAP_TOLERANCE && !pointers.size) {
       actions.tap(event.clientX, event.clientY);
     }
     pinchDistance = 0;

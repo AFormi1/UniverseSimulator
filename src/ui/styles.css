@@ -19,6 +19,9 @@ h1{font-size:24px;line-height:1.1;font-weight:600;margin:0 auto 0 0}
 .seg{display:flex;padding:3px}
 .seg button{flex:1 0 auto;min-height:40px;white-space:nowrap;color:var(--dim);padding:0 12px}
 .seg [aria-pressed=true]{background:var(--ink);color:#120f15;font-weight:600}
+#music{width:48px;height:48px;padding:0;display:grid;place-items:center}
+#music svg{width:22px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#music[aria-pressed=true] svg{stroke:var(--acc)}#music[aria-pressed=true] .off{display:none}
 #card{position:fixed;left:16px;top:72px;width:300px;padding:14px 16px 10px}
 #card h2{margin:0 40px 2px 0;font-size:26px;line-height:1.1;font-weight:600}
 #card p{margin:4px 0 10px;color:var(--dim);line-height:1.35}
@@ -27,7 +30,18 @@ dt{font-size:13px;color:var(--dim)}dd{margin:0;font-weight:600;font-variant-nume
 .x{position:absolute;right:4px;top:4px;width:44px;padding:0;font-size:22px}
 .link{color:var(--acc);padding:0;text-align:left;font-weight:500}.link:hover{background:none;text-decoration:underline}
 #dock{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(860px,calc(100% - 24px));padding:6px 12px 8px}
-#chips{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -6px 4px}
+#targets{display:flex;align-items:flex-start;gap:4px;margin:0 -6px 6px}
+#region{position:relative;flex:none}
+#region-toggle{display:flex;align-items:center;gap:6px;padding:0 8px 0 12px;border:1px solid var(--line);font-weight:500;white-space:nowrap}
+#region-toggle span{overflow:hidden;text-overflow:ellipsis}
+#region-toggle svg{flex:none;width:18px;fill:none;stroke:var(--dim);stroke-width:2;transition:transform .2s}
+#region-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+#region-menu{position:absolute;left:0;bottom:calc(100% + 8px);min-width:210px;padding:4px;background:#1a161e;z-index:1}
+#region-menu button{display:block;width:100%;text-align:left;white-space:nowrap;color:var(--dim)}
+#region-menu [aria-checked=true]{color:var(--ink);background:rgba(255,255,255,.12);font-weight:600}
+#all{flex:none;color:var(--dim)}
+#all[aria-pressed=true]{color:var(--ink);background:rgba(255,255,255,.12)}
+#chips{flex:1;display:flex;gap:2px;overflow-x:auto;padding-bottom:4px;border-left:1px solid var(--line);padding-left:4px;scrollbar-width:thin;scrollbar-color:#6d6472 transparent}
 #chips button{flex:none;display:flex;align-items:center;gap:7px;padding:0 11px;color:var(--dim)}
 #chips i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 #chips [aria-pressed=true]{color:var(--ink);background:rgba(255,255,255,.12)}
@@ -53,6 +67,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #toast.on{opacity:1}
 @media(max-width:700px){
   #top{top:10px;left:12px;right:12px}h1{font-size:21px}
+  #region-toggle{max-width:128px}#all{padding:0 10px}
   #scale{order:3;width:100%}#scale button{padding:0 6px}
   #card{left:12px;right:12px;width:auto;top:auto;bottom:calc(var(--dock,200px) + 20px);padding:10px 14px 4px}
   #card p{display:none}#card h2{font-size:21px}#card dl{gap:4px 12px;margin-top:6px}

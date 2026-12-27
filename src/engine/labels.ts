@@ -3,6 +3,9 @@ import type { LevelLabel } from './level';
 
 const LINE_HEIGHT = 17;
 const PICK_RADIUS = 34;
+// objects larger than this on the screen need no label, the focused one is named elsewhere
+const MAX_LABELLED_RADIUS = 110;
+const MAX_LABELLED_FOCUS_RADIUS = 26;
 
 interface ScreenPoint {
   x: number;
@@ -45,7 +48,7 @@ export class LabelLayer {
       const point = anchor && { x: anchor.x + (isBig ? pixelRadius * 0.75 : 0), y: anchor.y };
       const isShown =
         label.isVisible &&
-        pixelRadius < 26 &&
+        pixelRadius < (label.targetId === focusId ? MAX_LABELLED_FOCUS_RADIUS : MAX_LABELLED_RADIUS) &&
         point !== null &&
         point.x > -20 &&
         point.x < width &&

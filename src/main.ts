@@ -13,4 +13,4 @@ declare global {
 }
 
 const [innermostLevel] = LEVELS;
-window.SIM = startApp(await innermostLevel.load(), innermostLevel.name);
+window.SIM = startApp(await innermostLevel.load());
