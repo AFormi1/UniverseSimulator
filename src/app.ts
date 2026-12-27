@@ -1,17 +1,19 @@
 import { Vector3, type Quaternion, type WebGLRenderer } from 'three';
 import { CameraRig, FLAT_POLAR_ANGLE, OVERVIEW_AZIMUTH, OVERVIEW_POLAR_ANGLE } from './engine/camera-rig';
-import { advanceTime, MAX_RATE_INDEX, timeRate } from './engine/clock';
+import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
-import type { FocusTarget, Level, Pose, Region, RegionLink, Transition } from './engine/level';
+import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, Transition } from './engine/level';
 import { prefersReducedMotion } from './engine/motion';
 import { createMusic } from './engine/music';
 import { savePlace } from './engine/place';
 import { attachPointerInput } from './engine/pointer-input';
 import { createRenderer, resizeRenderer } from './engine/renderer';
 import { sharedUniforms } from './engine/shared-uniforms';
-import { createState, type AppState, type LookMode } from './engine/state';
+import { createClock, createState, type AppState, type Clock, type LookMode } from './engine/state';
+import { createCreditsDialog, type Credit } from './ui/credits-dialog';
+import { createDissolve } from './ui/dissolve';
 import { createDock } from './ui/dock';
-import { query } from './ui/dom';
+import { onClick, query } from './ui/dom';
 import { createInfoCard } from './ui/info-card';
 import { attachKeyboard } from './ui/keyboard';
 import { createTimeDialog } from './ui/time-dialog';
@@ -32,6 +34,10 @@ const HORIZON_VIEW_HEIGHT = 0.4;
 const MAX_COROTATION_RATE_INDEX = 2;
 // as long as the transition of #cv in styles.css
 const LEVEL_FADE_MS = 450;
+// how far the picture may be off the target of a passage, as a share of the camera distance
+const MAX_PASSAGE_OFFSET = 0.2;
+// the next level is loaded when the view has to grow this many times to get there
+const PRELOAD_GROWTH = 2000;
 
 export interface App {
   readonly state: AppState;
@@ -48,7 +54,9 @@ export interface App {
 
 interface AppOptions {
   readonly regionLinks: readonly RegionLink[];
+  readonly credits: readonly Credit[];
   loadLevel(levelId: string): Promise<Level>;
+  readonly passages: readonly Passage[];
 }
 
 function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
@@ -60,15 +68,24 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
   }
 }
 
-export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOptions): App {
+export function startApp(initialLevel: Level, { regionLinks, credits, passages, loadLevel }: AppOptions): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
   const renderer = createRendererOrExplain(canvas);
-  const state = createState(level.homeTargetId, level.homeRegionId);
+  const dissolve = createDissolve(canvas);
+  const state = createState(level);
+  const clocks = new Map<string, Clock>();
   const rig = new CameraRig();
   const music = createMusic(level.moodOf(null, state.regionId));
   let labels: LabelLayer;
   let isChangingLevel = false;
+  let preloadedLevelId: string | null = null;
+  // a flight has just ended, so a passage goes on with one
+  let hasLanded = false;
+  // the level at its end is still being loaded
+  let pendingPassage: { readonly passage: Passage; readonly lightYears: number } | null = null;
+  // size of the view in the previous frame, null after a jump
+  let previousLightYears: number | null = null;
   let width = 1;
   let height = 1;
   let lastFrameMs = performance.now();
@@ -88,6 +105,12 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
 
   const overviewDistance = (region: Region): number =>
     rig.overviewDistance(region.radius, width < NARROW_WIDTH ? 290 : 150);
+
+  const overviewPose = (regionId: string): Pose => ({
+    distance: overviewDistance(findRegion(regionId)),
+    polarAngle: OVERVIEW_POLAR_ANGLE,
+    azimuth: OVERVIEW_AZIMUTH,
+  });
 
   // the regions change halfway between their overviews
   function regionIdAt(distance: number): string {
@@ -149,6 +172,7 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
             lookMode: state.lookMode,
             canCorotate: level.rotationOf(state.insideTargetId) !== null,
             hasSky: level.horizonOf(state.insideTargetId, state.place, state.timeMs) !== null,
+            hasSkyMap: level.hasSkyMap,
             isSkyMapShown: state.isSkyMapShown,
           },
     );
@@ -250,11 +274,7 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
     state.isTargetFocused = false;
     state.regionId = regionId;
     state.card = null;
-    flyTo({
-      distance: overviewDistance(findRegion(regionId)),
-      polarAngle: OVERVIEW_POLAR_ANGLE,
-      azimuth: OVERVIEW_AZIMUTH,
-    });
+    flyTo(overviewPose(regionId));
     refresh();
   }
 
@@ -269,12 +289,16 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
     refresh();
   }
 
-  // the state of the previous level means nothing in the new one, only time and dimension stay
+  // the state of the previous level means nothing in the new one, only the dimension stays
   function showLevel(newLevel: Level): void {
     resetViewpoint();
     rig.finishTransition();
+    approach = null;
+    const { timeMs, isPlaying, rateIndex } = state;
+    clocks.set(level.id, { timeMs, isPlaying, rateIndex });
     level = newLevel;
     Object.assign(state, {
+      ...(clocks.get(level.id) ?? createClock(level.timeline)),
       focusId: level.homeTargetId,
       cardTargetId: level.homeTargetId,
       isTargetFocused: false,
@@ -295,6 +319,111 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
     rig.distance = overviewDistance(findRegion(level.homeRegionId)) * (prefersReducedMotion ? 1 : 1.9);
     rig.pan.set(0, 0, 0);
     rig.centerOn(focusAnchor());
+  }
+
+  // goes on in another level with the same view of the sky, as if both were one
+  function continueIn(newLevel: Level, { toTargetId, isInward }: Passage): void {
+    renderer.render(level.scene, rig.camera);
+    dissolve();
+    const orientation = level.galacticFrame().clone().invert().multiply(rig.camera.quaternion);
+    const lightYears = level.lightYearsAt(rig.viewRadius);
+    const isCardOpen = state.card !== null;
+    showLevel(newLevel);
+    state.focusId = toTargetId;
+    state.isTargetFocused = toTargetId !== level.homeTargetId;
+    const viewRadius = level.radiusAt(lightYears);
+    if (state.dimension === 2) rig.viewRadius = viewRadius;
+    else {
+      const nextRegion = isInward ? findRegion(level.homeRegionId) : regionsBySize[regionsBySize.length - 1];
+      rig.takeOver(orientation.premultiply(level.galacticFrame()), viewRadius, overviewDistance(nextRegion));
+    }
+    rig.centerOn(focusAnchor());
+    state.regionId = regionIdAt(rig.distance);
+    state.card = isCardOpen ? 'region' : null;
+    refresh();
+  }
+
+  const canTakePassage = (): boolean =>
+    !rig.isFlying && !rig.isInside && state.scaleMode === DEFAULT_SCALE_MODE;
+
+  const passagesAt = (lightYears: number): Passage[] =>
+    passages.filter(
+      ({ fromLevelId, minLightYears, maxLightYears }) =>
+        fromLevelId === level.id && lightYears >= minLightYears && lightYears < maxLightYears,
+    );
+
+  function findPassage(lightYears: number): Passage | null {
+    if (!canTakePassage()) return null;
+    const isInTheMiddle = (targetId: string): boolean =>
+      rig.origin.distanceTo(level.anchorOf(targetId, rig.distance)) < rig.distance * MAX_PASSAGE_OFFSET;
+    const passage = passagesAt(lightYears).find(
+      ({ aroundTargetId }) => aroundTargetId === undefined || isInTheMiddle(aroundTargetId),
+    );
+    return passage ?? null;
+  }
+
+  // Just inside the passage that was entered since the previous frame. Zooming fast could skip it otherwise.
+  function findEntrance(lightYears: number): number | null {
+    const from = previousLightYears;
+    if (from === null) return null;
+    for (const { fromLevelId, isInward, minLightYears, maxLightYears } of passages) {
+      if (fromLevelId !== level.id) continue;
+      if (isInward && from >= maxLightYears && lightYears < maxLightYears) return maxLightYears * 0.999;
+      if (!isInward && from < minLightYears && lightYears >= minLightYears) return minLightYears * 1.001;
+    }
+    return null;
+  }
+
+  async function takePassage(passage: Passage): Promise<void> {
+    const continuesFlight = hasLanded && passage.isInward;
+    isChangingLevel = true;
+    try {
+      const newLevel = await loadLevel(passage.toLevelId);
+      // the user may have turned back in the meantime
+      if (findPassage(level.lightYearsAt(rig.viewRadius)) !== passage) return;
+      continueIn(newLevel, passage);
+      if (continuesFlight) flyTo(overviewPose(level.homeRegionId));
+    } catch (error) {
+      showToast('Hier geht es gerade nicht weiter. Bitte noch einmal versuchen.');
+      // away from the passage, otherwise the next frame would try again
+      rig.zoom(passage.isInward ? 1.5 : 1 / 1.5);
+      console.error(error);
+    } finally {
+      isChangingLevel = false;
+      pendingPassage = null;
+      previousLightYears = null;
+    }
+  }
+
+  function preloadNextLevel(lightYears: number): void {
+    const levelId = passagesAt(lightYears * PRELOAD_GROWTH)[0]?.toLevelId;
+    if (!levelId || levelId === preloadedLevelId) return;
+    preloadedLevelId = levelId;
+    // an error shows up when the level is really needed
+    loadLevel(levelId).then(({ scene }) => renderer.compileAsync(scene, rig.camera), () => (preloadedLevelId = null));
+  }
+
+  // zooming on leads from one level to the next
+  function followLevel(): void {
+    const lightYears = level.lightYearsAt(rig.viewRadius);
+    if (pendingPassage) {
+      // turning back is possible, going on is not
+      const { passage, lightYears: held } = pendingPassage;
+      if (passage.isInward ? lightYears < held : lightYears > held) rig.viewRadius = level.radiusAt(held);
+      return;
+    }
+    if (isChangingLevel || !canTakePassage()) {
+      previousLightYears = null;
+      return;
+    }
+    const entrance = findEntrance(lightYears) ?? lightYears;
+    const passage = findPassage(entrance);
+    previousLightYears = lightYears;
+    if (passage) {
+      rig.viewRadius = level.radiusAt(entrance);
+      pendingPassage = { passage, lightYears: entrance };
+      void takePassage(passage);
+    } else preloadNextLevel(lightYears);
   }
 
   // fades to another level, false when a change is already running
@@ -450,7 +579,6 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
   }
 
   function jumpTo(timeMs: number, targetId?: string): void {
-    if (!level.timeline) return;
     const { minMs, maxMs } = level.timeline.range;
     state.timeMs = Math.min(maxMs, Math.max(minMs, timeMs));
     state.isPlaying = false;
@@ -462,14 +590,16 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
   function frame(nowMs: number): void {
     const deltaSeconds = Math.min(0.1, (nowMs - lastFrameMs) / 1e3);
     lastFrameMs = nowMs;
-    if (level.timeline && advanceTime(state, deltaSeconds, level.timeline.range)) {
+    if (advanceTime(state, deltaSeconds, level.timeline)) {
       refresh();
-      showToast('Ende des berechenbaren Zeitraums');
+      showToast('Ende des Zeitraums');
     }
     rig.advanceTransition(nowMs);
     level.updatePositions(state.timeMs);
+    const wasFlying = rig.isFlying;
     rig.follow(focusAnchor(), deltaSeconds);
-    const minDistance = rig.isFlying ? 1e-9 : level.radiusOf(state.focusId) * 1.5;
+    hasLanded = wasFlying && !rig.isFlying;
+    const minDistance = rig.isFlying ? 1e-12 : level.radiusOf(state.focusId) * 1.5;
     const frameOfView = lookFrame();
     if (frameOfView) rig.updateLookFrame(frameOfView);
     rig.update(deltaSeconds, minDistance, level.maxDistance);
@@ -478,7 +608,7 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
     sharedUniforms.org.value.copy(rig.origin);
     level.updateObjects({
       timeMs: state.timeMs,
-      timeRate: timeRate(state),
+      timeRate: timeRate(state, level.timeline.rates),
       deltaSeconds,
       focusId: state.focusId,
       isTargetFocused: state.isTargetFocused,
@@ -495,6 +625,7 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
       lastCardRefreshMs = nowMs;
       refreshLive();
     }
+    followLevel();
   }
 
   function resize(): void {
@@ -509,13 +640,11 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
   }
 
   function togglePlay(): void {
-    if (!level.timeline) return;
     state.isPlaying = !state.isPlaying;
     refresh();
   }
 
   function setRate(rateIndex: number): void {
-    if (!level.timeline) return;
     state.rateIndex = rateIndex;
     refresh();
   }
@@ -528,7 +657,8 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
   }
 
   function changeRate(step: number): void {
-    setRate(Math.max(-MAX_RATE_INDEX, Math.min(MAX_RATE_INDEX, state.rateIndex + step)));
+    const maxIndex = level.timeline.rates.length - 1;
+    setRate(Math.max(-maxIndex, Math.min(maxIndex, state.rateIndex + step)));
   }
 
   function jumpToToday(): void {
@@ -564,7 +694,7 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
       state.isPlaying = true;
       setRate(rateIndex);
     },
-    openTimeDialog: () => timeDialog.open(state.timeMs, level.timeline?.findUpcomingMoments(state.timeMs) ?? []),
+    openTimeDialog: () => timeDialog.open(state.timeMs, level.timeline.findUpcomingMoments(state.timeMs)),
   });
   const infoCard = createInfoCard({
     close: closeCard,
@@ -586,10 +716,12 @@ export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOpt
     savePlace(place);
     refresh();
   });
+  const creditsDialog = createCreditsDialog(credits);
+  onClick('#about', () => creditsDialog.open());
   const timeDialog = createTimeDialog({ jumpTo, jumpToToday });
 
   attachKeyboard({
-    isBlocked: () => timeDialog.isOpen || placeDialog.isOpen,
+    isBlocked: () => timeDialog.isOpen || placeDialog.isOpen || creditsDialog.isOpen,
     togglePlay,
     zoom,
     showOverview: () => (state.insideTargetId === null ? showHomeRegion() : leaveViewpoint()),

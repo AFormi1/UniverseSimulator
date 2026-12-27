@@ -2,6 +2,7 @@ import { Line, Vector3, type Scene } from 'three';
 import type { LevelLabel } from '../../../engine/level';
 import { addObject, createGeometry, createMaterial, GLOW_OPTIONS } from '../../../engine/materials';
 import { SCALE_GLSL, type DisplayScale } from '../display-scale';
+import { LIGHT_YEAR_AU } from '../../shared/units';
 import fragmentShader from '../shaders/circle.frag.glsl?raw';
 import vertexShader from '../shaders/circle.vert.glsl?raw';
 
@@ -11,7 +12,6 @@ interface RingMark {
 }
 
 const SEGMENTS = 256;
-const LIGHT_YEAR_AU = 63241.1;
 // a landmark shows once the camera is this many ring radii away
 const LANDMARK_VIEW_RADII = 1.7;
 // direction from the Sun to the labels: the landmarks' ones at the far side, clear of the controls

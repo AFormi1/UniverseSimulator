@@ -1,4 +1,5 @@
 import type { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
+import type { Rate } from './clock';
 import type { Place } from './place';
 
 export interface FocusTarget {
@@ -48,6 +49,20 @@ export interface Region {
   readonly note?: string;
 }
 
+// where zooming on leads from one level to another
+export interface Passage {
+  readonly fromLevelId: string;
+  // taken while the view is this large, in light-years from its middle to its edge
+  readonly minLightYears: number;
+  readonly maxLightYears: number;
+  // has to be in the middle of the view, any place will do without it
+  readonly aroundTargetId?: string;
+  readonly toLevelId: string;
+  // what is in the middle afterwards
+  readonly toTargetId: string;
+  readonly isInward: boolean;
+}
+
 // a region in the menu, which spans all levels
 export interface RegionLink {
   readonly id: string;
@@ -62,8 +77,14 @@ export interface TimeRange {
 
 export interface Timeline {
   readonly range: TimeRange;
+  // from slow to fast, the first one is real time
+  readonly rates: readonly Rate[];
+  readonly initialRateIndex: number;
+  // false when the times are too far apart for dates
+  readonly hasCalendar: boolean;
   readonly moments: readonly Moment[];
   readonly note: string;
+  describe(timeMs: number): { title: string; detail: string };
   findUpcomingMoments(timeMs: number): Moment[];
 }
 
@@ -117,13 +138,19 @@ export interface Level {
   readonly regions: readonly Region[];
   readonly homeRegionId: string;
   readonly maxDistance: number;
+  // constellations can be shown from within a body
+  readonly hasSkyMap: boolean;
   // scales that can be switched on instead of the default one
   readonly scaleModes: readonly string[];
-  // null for a level that looks the same at any time
-  readonly timeline: Timeline | null;
+  readonly timeline: Timeline;
   readonly labels: readonly LevelLabel[];
 
   updatePositions(timeMs: number): void;
+  // turns galactic directions into the scene: x to the galactic centre, y to the north pole of the galaxy
+  galacticFrame(): Quaternion;
+  // size of a view at the default scale, and the other way round
+  lightYearsAt(radius: number): number;
+  radiusAt(lightYears: number): number;
   // the point the camera follows, it may depend on how close the camera is
   anchorOf(targetId: string, cameraDistance: number): Vector3;
   radiusOf(targetId: string): number;

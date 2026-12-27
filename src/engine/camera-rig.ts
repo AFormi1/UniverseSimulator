@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three';
+import { MathUtils, PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'three';
 import type { Pose, Transition } from './level';
 import { DEG_TO_RAD, mix } from './math';
 import { prefersReducedMotion } from './motion';
@@ -7,6 +7,8 @@ const FIELD_OF_VIEW = 45;
 const HALF_FIELD_TANGENT = Math.tan((FIELD_OF_VIEW / 2) * DEG_TO_RAD);
 const FLIGHT_SECONDS = 1.5;
 const TRANSITION_MS = 1100;
+// how fast the camera gets upright again, per second
+const UPRIGHT_RATE = 2;
 
 export const OVERVIEW_POLAR_ANGLE = 1.02;
 export const OVERVIEW_AZIMUTH = 0.6;
@@ -32,6 +34,15 @@ interface Flight extends Pose {
   onLanded?(): void;
 }
 
+// what is left to turn after a view was taken over from another level
+interface Settling {
+  readonly fromDistance: number;
+  readonly toDistance: number;
+  readonly polarChange: number;
+  readonly roll: number;
+  progress: number;
+}
+
 export class CameraRig {
   readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 9e3);
   distance = 70;
@@ -45,6 +56,9 @@ export class CameraRig {
   private isInsideTarget = false;
   // the look angles are relative to this rotation, null stands for the fixed stars
   private lookFrame: Quaternion | null = null;
+  // turn around the line of sight, only left over from another level
+  private roll = 0;
+  private settling: Settling | null = null;
   private flight: Flight | null = null;
   private transition: ((nowMs: number) => void) | null = null;
   private viewOffset: number | null = null;
@@ -54,6 +68,15 @@ export class CameraRig {
 
   get isFlying(): boolean {
     return this.flight !== null;
+  }
+
+  // half of what fits into the height of the view
+  get viewRadius(): number {
+    return this.distance * HALF_FIELD_TANGENT;
+  }
+
+  set viewRadius(radius: number) {
+    this.distance = radius / HALF_FIELD_TANGENT;
   }
 
   get isInside(): boolean {
@@ -102,8 +125,27 @@ export class CameraRig {
     return (radius / (HALF_FIELD_TANGENT * Math.max(0.55, aspect))) * 0.95;
   }
 
+  // Continues a view of another level: first with the same orientation, then it turns to the usual view while the user
+  // zooms on to the settled distance.
+  takeOver(orientation: Quaternion, viewRadius: number, settledDistance: number): void {
+    this.viewRadius = viewRadius;
+    this.setLookDirection(new Vector3(0, 0, -1).applyQuaternion(orientation));
+    this.roll = 0;
+    this.circleTarget();
+    const { z, w } = this.camera.quaternion.clone().invert().multiply(orientation);
+    this.roll = shortestTurn(0, 2 * Math.atan2(z, w));
+    this.settling = {
+      fromDistance: this.distance,
+      toDistance: settledDistance,
+      polarChange: OVERVIEW_POLAR_ANGLE - this.polarAngle,
+      roll: this.roll,
+      progress: 0,
+    };
+  }
+
   // onLanded is only called when the flight is not interrupted
   flyTo(pose: Pose, onLanded?: () => void): void {
+    this.settling = null;
     this.flight = {
       distance: pose.distance,
       polarAngle: pose.polarAngle,
@@ -155,6 +197,7 @@ export class CameraRig {
 
   // only adds to the angles, so the user can rotate during the turn
   createTurn(polarAngle: number, azimuth: number): Transition {
+    this.settling = null;
     const polarChange = polarAngle - this.polarAngle;
     const azimuthChange = shortestTurn(this.azimuth, azimuth);
     let previousProgress = 0;
@@ -205,8 +248,8 @@ export class CameraRig {
       if (this.lookFrame) this.camera.quaternion.premultiply(this.lookFrame);
       this.camera.near = INSIDE_NEAR;
     } else {
-      this.camera.position.setFromSphericalCoords(this.distance, this.polarAngle, this.azimuth);
-      this.camera.lookAt(0, 0, 0);
+      this.settle(deltaSeconds);
+      this.circleTarget();
       this.camera.near = this.distance * 0.03;
     }
     this.viewOffset =
@@ -243,6 +286,30 @@ export class CameraRig {
     }
     this.flight = null;
     this.distance *= factor;
+  }
+
+  private circleTarget(): void {
+    this.camera.position.setFromSphericalCoords(this.distance, this.polarAngle, this.azimuth);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.rotateZ(this.roll);
+  }
+
+  // only adds to the angles, so the user can rotate at the same time
+  private settle(deltaSeconds: number): void {
+    const { settling } = this;
+    if (!settling) {
+      this.roll *= Math.exp(-UPRIGHT_RATE * deltaSeconds);
+      return;
+    }
+    const { fromDistance, toDistance, polarChange, roll } = settling;
+    const zoomed = Math.log(this.distance / fromDistance) / (Math.log(toDistance / fromDistance) || 1);
+    // zooming back does not turn back
+    const progress = Math.max(settling.progress, MathUtils.smootherstep(zoomed, 0, 1));
+    const step = progress - settling.progress;
+    settling.progress = progress;
+    this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(MIN_POLAR_ANGLE, this.polarAngle + polarChange * step));
+    this.roll -= roll * step;
+    if (progress === 1) this.settling = null;
   }
 
   // the angles describe where the camera would circle, so it looks the opposite way

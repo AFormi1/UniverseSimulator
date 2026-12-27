@@ -44,6 +44,11 @@ export class DisplayScale {
     return mix(radiusAu, 12 * Math.log10(1 + radiusAu / 0.1), this.logAmount);
   }
 
+  // the inverse of distance() at the logarithmic scale
+  static radiusAuAt(logDistance: number): number {
+    return 0.1 * (10 ** (logDistance / 12) - 1);
+  }
+
   // position in AU to position in the scene
   place(positionAu: Vector3): Vector3 {
     const radius = positionAu.length();

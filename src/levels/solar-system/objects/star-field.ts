@@ -2,6 +2,7 @@ import { Points, Vector3, type Scene } from 'three';
 import { addObject, createGeometry, createMaterial, GLOW_OPTIONS } from '../../../engine/materials';
 import { gaussianRandom } from '../../../engine/math';
 import brightStarsUrl from '../../shared/bright-stars.json?url';
+import { GALACTIC_FRAME } from '../galactic-frame';
 import fragmentShader from '../shaders/star-field.frag.glsl?raw';
 import vertexShader from '../shaders/star-field.vert.glsl?raw';
 
@@ -11,21 +12,14 @@ type CatalogStar = [x: number, y: number, z: number, magnitude: number, colorInd
 const BAND_STAR_COUNT = 4800;
 const SKY_RADIUS = 1e3;
 
-// galactic axes in the scene: to the north pole of the galaxy, in the direction of its rotation, to its center
-const GALACTIC_POLE = new Vector3(-0.86767, 0.49715, 0.00035).normalize();
-const GALACTIC_ROTATION = GALACTIC_POLE.clone().cross(new Vector3(-0.05488, -0.09648, 0.99382)).normalize();
-const GALACTIC_CENTER = GALACTIC_ROTATION.clone().cross(GALACTIC_POLE);
-
 class StarList {
   private readonly positions: number[] = [];
   private readonly brightnesses: number[] = [];
   private readonly colors: number[] = [];
 
   add(towardsCenter: number, inRotation: number, towardsPole: number, brightness: number, color: number[]): void {
-    const direction = new Vector3()
-      .addScaledVector(GALACTIC_CENTER, towardsCenter)
-      .addScaledVector(GALACTIC_ROTATION, inRotation)
-      .addScaledVector(GALACTIC_POLE, towardsPole)
+    const direction = new Vector3(towardsCenter, towardsPole, -inRotation)
+      .applyQuaternion(GALACTIC_FRAME)
       .setLength(SKY_RADIUS);
     this.positions.push(direction.x, direction.y, direction.z);
     this.brightnesses.push(brightness);

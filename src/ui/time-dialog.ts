@@ -1,6 +1,6 @@
 import type { Moment, Timeline } from '../engine/level';
 import { onClick, query } from './dom';
-import { formatDate, toDateTimeInputValue } from './format';
+import { toDateTimeInputValue } from './format';
 import { showToast } from './toast';
 
 interface TimeDialogOptions {
@@ -10,16 +10,21 @@ interface TimeDialogOptions {
 
 export interface TimeDialog {
   readonly isOpen: boolean;
-  showTimeline(timeline: Timeline | null): void;
+  showTimeline(timeline: Timeline): void;
   open(timeMs: number, upcoming: readonly Moment[]): void;
   close(): void;
 }
 
-function showMoments(list: HTMLElement, moments: readonly Moment[], jumpTo: TimeDialogOptions['jumpTo']): void {
+function showMoments(
+  list: HTMLElement,
+  moments: readonly Moment[],
+  timeline: Timeline,
+  jumpTo: TimeDialogOptions['jumpTo'],
+): void {
   list.innerHTML = moments
     .map(
       (moment, index) =>
-        `<button class="ev" data-v="${index}"><span>${formatDate(moment.timeMs)}</span>${moment.title}</button>`,
+        `<button class="ev" data-v="${index}"><span>${timeline.describe(moment.timeMs).title}</span>${moment.title}</button>`,
     )
     .join('');
   list.onclick = (event) => {
@@ -34,6 +39,7 @@ function showMoments(list: HTMLElement, moments: readonly Moment[], jumpTo: Time
 export function createTimeDialog(options: TimeDialogOptions): TimeDialog {
   const dialog = query<HTMLDialogElement>('#sheet');
   const input = query<HTMLInputElement>('#when');
+  let timeline: Timeline;
   const dayOf = (timeMs: number): string => new Date(timeMs).toISOString().slice(0, 10);
 
   onClick('#sx', () => dialog.close());
@@ -54,16 +60,19 @@ export function createTimeDialog(options: TimeDialogOptions): TimeDialog {
     get isOpen() {
       return dialog.open;
     },
-    showTimeline(timeline) {
-      if (!timeline) return;
-      input.min = `${dayOf(timeline.range.minMs)}T00:00`;
-      input.max = `${dayOf(timeline.range.maxMs)}T23:59`;
+    showTimeline(newTimeline) {
+      timeline = newTimeline;
+      dialog.classList.toggle('no-calendar', !timeline.hasCalendar);
+      if (timeline.hasCalendar) {
+        input.min = `${dayOf(timeline.range.minMs)}T00:00`;
+        input.max = `${dayOf(timeline.range.maxMs)}T23:59`;
+      }
       query('#note').textContent = timeline.note;
-      showMoments(query('#past'), timeline.moments, options.jumpTo);
+      showMoments(query('#past'), timeline.moments, timeline, options.jumpTo);
     },
     open(timeMs, upcoming) {
-      input.value = toDateTimeInputValue(timeMs);
-      showMoments(query('#next'), upcoming, options.jumpTo);
+      if (timeline.hasCalendar) input.value = toDateTimeInputValue(timeMs);
+      showMoments(query('#next'), upcoming, timeline, options.jumpTo);
       dialog.showModal();
     },
     close() {

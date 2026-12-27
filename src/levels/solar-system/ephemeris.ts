@@ -1,12 +1,11 @@
 import { Body, GeoMoon, HelioVector, JupiterMoons, RotationAxis } from 'astronomy-engine';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { DAY_MS, DEG_TO_RAD } from '../../engine/math';
+import { orbitPlanePosition } from '../shared/kepler';
 import type { CelestialBody, JupiterMoonName, KeplerElements, Spin } from './data/bodies';
 
 export const AU_KM = 149597870.7;
 export const LIGHT_SECONDS_PER_AU = 499.0048;
-// orbits above this eccentricity need special care around perihelion
-export const HIGH_ECCENTRICITY = 0.8;
 
 const J2000_MS = Date.UTC(2000, 0, 1, 12);
 
@@ -20,21 +19,13 @@ export const toEcliptic = (v: { x: number; y: number; z: number }): Vector3 =>
   new Vector3(v.x, -v.y * SIN_OBLIQUITY + v.z * COS_OBLIQUITY, -(v.y * COS_OBLIQUITY + v.z * SIN_OBLIQUITY));
 
 function keplerPosition(elements: KeplerElements, periodDays: number, timeMs: number): Vector3 {
-  const { semiMajorAxisAu: a, eccentricity: e } = elements;
   const orbits = (timeMs - Date.parse(elements.perihelionDate)) / DAY_MS / periodDays;
-  const meanAnomaly = 2 * Math.PI * (orbits % 1);
-  let eccentricAnomaly = e > HIGH_ECCENTRICITY ? Math.PI * Math.sign(meanAnomaly || 1) : meanAnomaly;
-  for (let step = 0; step < 30; step++) {
-    eccentricAnomaly -=
-      (eccentricAnomaly - e * Math.sin(eccentricAnomaly) - meanAnomaly) / (1 - e * Math.cos(eccentricAnomaly));
-  }
-  const planeX = a * (Math.cos(eccentricAnomaly) - e);
-  const planeY = a * Math.sqrt(1 - e * e) * Math.sin(eccentricAnomaly);
+  const plane = orbitPlanePosition(elements.eccentricity, 2 * Math.PI * orbits);
   const argument = elements.perihelionArgumentDeg * DEG_TO_RAD;
   const node = elements.ascendingNodeDeg * DEG_TO_RAD;
   const inclination = elements.inclinationDeg * DEG_TO_RAD;
-  const x = planeX * Math.cos(argument) - planeY * Math.sin(argument);
-  const y = planeX * Math.sin(argument) + planeY * Math.cos(argument);
+  const x = elements.semiMajorAxisAu * (plane.x * Math.cos(argument) - plane.y * Math.sin(argument));
+  const y = elements.semiMajorAxisAu * (plane.x * Math.sin(argument) + plane.y * Math.cos(argument));
   return new Vector3(
     x * Math.cos(node) - y * Math.cos(inclination) * Math.sin(node),
     y * Math.sin(inclination),

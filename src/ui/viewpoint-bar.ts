@@ -15,6 +15,7 @@ export interface ViewpointState {
   readonly lookMode: LookMode;
   readonly canCorotate: boolean;
   readonly hasSky: boolean;
+  readonly hasSkyMap: boolean;
   readonly isSkyMapShown: boolean;
 }
 
@@ -42,7 +43,7 @@ export function createViewpointBar(options: ViewpointBarOptions): { refresh(stat
       query('#viewpoint span').textContent = isSky ? formatPlace(state.place) : `Blick von: ${state.name}`;
       showToggle('#corotate', state.canCorotate && !isSky, state.lookMode === 'body');
       showToggle('#my-sky', state.hasSky, isSky);
-      showToggle('#sky-map', true, state.isSkyMapShown);
+      showToggle('#sky-map', state.hasSkyMap, state.isSkyMapShown);
       query('#choose-place').hidden = !isSky;
     },
   };

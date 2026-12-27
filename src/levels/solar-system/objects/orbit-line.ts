@@ -9,7 +9,8 @@ import { DAY_MS } from '../../../engine/math';
 import { addObject, createGeometry, createMaterial, GLOW_OPTIONS } from '../../../engine/materials';
 import type { CelestialBody } from '../data/bodies';
 import { SCALE_GLSL, type DisplayScale } from '../display-scale';
-import { heliocentricPosition, HIGH_ECCENTRICITY } from '../ephemeris';
+import { HIGH_ECCENTRICITY } from '../../shared/kepler';
+import { heliocentricPosition } from '../ephemeris';
 import fragmentShader from '../shaders/orbit.frag.glsl?raw';
 import vertexShader from '../shaders/orbit.vert.glsl?raw';
 

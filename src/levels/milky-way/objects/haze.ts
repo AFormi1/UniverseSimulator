@@ -1,6 +1,7 @@
 import {
   HalfFloatType,
   Matrix3,
+  Matrix4,
   Mesh,
   OrthographicCamera,
   PlaneGeometry,
@@ -22,7 +23,8 @@ import vertexShader from '../shaders/screen.vert.glsl?raw';
 const PIXELS_PER_SCREEN_POINT = 0.6;
 
 export interface Haze {
-  update(camera: PerspectiveCamera, origin: Vector3, exposure: number): void;
+  // rotation is the one of the galaxy around the y axis
+  update(camera: PerspectiveCamera, origin: Vector3, rotation: number, exposure: number): void;
 }
 
 // The light of all the stars too faint to be drawn and the dust in front of it, summed up along each line of sight.
@@ -31,6 +33,7 @@ export function createHaze(scene: Scene, map: GalaxyMap, viewHeight: { value: nu
   const lens = new Vector4();
   const cameraPosition = new Vector3();
   const cameraRotation = new Matrix3();
+  const intoGalaxy = new Matrix4();
   const exposure = { value: 1 };
   const screen = new PlaneGeometry(2, 2);
   const screenCamera = new OrthographicCamera();
@@ -65,11 +68,13 @@ export function createHaze(scene: Scene, map: GalaxyMap, viewHeight: { value: nu
   };
 
   return {
-    update(camera, origin, newExposure) {
+    update(camera, origin, rotation, newExposure) {
       const { elements } = camera.projectionMatrix;
       lens.set(elements[0], elements[5], elements[8], elements[9]);
-      cameraPosition.copy(camera.position).add(origin);
-      cameraRotation.setFromMatrix4(camera.matrixWorld);
+      // the density map stands still, so the camera is turned the other way
+      intoGalaxy.makeRotationY(-rotation);
+      cameraPosition.copy(camera.position).add(origin).applyMatrix4(intoGalaxy);
+      cameraRotation.setFromMatrix4(intoGalaxy.multiply(camera.matrixWorld));
       exposure.value = newExposure;
     },
   };

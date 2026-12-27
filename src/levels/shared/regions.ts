@@ -4,6 +4,7 @@ export const REGION_NAMES = {
   everything: 'Alles',
   solarSystem: 'Unser Sonnensystem',
   milkyWay: 'Milchstraße',
+  alphaCentauri: 'Alpha Centauri',
 };
 
 export const MILKY_WAY_FACTS: readonly Fact[] = [

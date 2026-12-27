@@ -25,7 +25,7 @@ export const REGIONS: readonly Region[] = [
   },
   {
     id: 'milky-way', name: REGION_NAMES.milkyWay, radius: 125,
-    description: 'Unsere Heimatgalaxie, hier nur als Entfernungen von der Sonne. Zur Galaxie selbst führt „Milchstraße“ im Menü.',
+    description: 'Unsere Heimatgalaxie. Zoome weiter, dann siehst du sie rund um die Sonne.',
     facts: MILKY_WAY_FACTS,
   },
 ];

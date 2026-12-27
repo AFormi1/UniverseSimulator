@@ -11,7 +11,7 @@ const float MARGIN = 1.7;
 void main() {
   vec4 center = modelViewMatrix * vec4(0., 0., 0., 1.);
   float distance = length(center.xyz), size = max(radius * MARGIN, distance * MIN_SIZE);
-  smallness = smoothstep(.012, .004, radius * MARGIN / max(distance, 1e-9));
+  smallness = smoothstep(.012, .004, radius * MARGIN / max(distance, 1e-15));
   p = position.xy * MARGIN;
   gl_Position = project(vec4(center.xy + position.xy * size, center.z, 1.));
 }

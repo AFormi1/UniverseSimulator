@@ -1,6 +1,6 @@
 # Universe Simulator
 
-Weltraumsimulator für den Browser. Heute: das Sonnensystem und eine erste Version der Milchstraße. Ziel: von Planeten-Details über die Milchstraße bis zu den größten bekannten Strukturen.
+Weltraumsimulator für den Browser. Heute: das Sonnensystem, Alpha Centauri und eine erste Version der Milchstraße. Ziel: von Planeten-Details über die Milchstraße bis zu den größten bekannten Strukturen.
 
 ## Anforderungen
 
@@ -32,9 +32,11 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | `src/app.ts` | verbindet Engine, Ebene und Oberfläche; Bildschleife |
 | `src/engine/` | Kamera, Zeit, Eingabe, Beschriftungen, Musik, Schnittstelle `level.ts` |
 | `src/ui/` | Leisten, Bereichsmenü, Infokarte, Zeitreise-Dialog, CSS |
-| `src/levels/registry.ts` | Liste der Ebenen und Einträge des Bereichsmenüs |
+| `src/levels/registry.ts` | Liste der Ebenen, Übergänge beim Zoomen (`PASSAGES`) und Einträge des Bereichsmenüs |
+| `src/credits.ts` | Inhalt der Seite „Quellen & Lizenzen“ |
 | `src/levels/shared/` | was mehrere Ebenen brauchen: Sternkatalog, Namen und Fakten der Bereiche |
 | `src/levels/milky-way/` | die Milchstraße: Kataloge, Arme, Ziele, sichtbare Objekte, Shader |
+| `src/levels/alpha-centauri/` | Alpha Centauri mit Proxima, gezeichnet in die Szene der Milchstraße |
 | `src/levels/solar-system/` | das Sonnensystem: Daten, Bahnen, Maßstab, sichtbare Objekte, Shader |
 | `sonnensystem/` | erste Version als eine Datei, nur Referenz, nicht bearbeiten |
 
@@ -47,6 +49,8 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Drei animierte Regler** in `DisplayScale`: `logAmount` (1 = logarithmisch), `enlargement` (1 = Körper vergrößert), `flatness` (1 = 2D).
 - **Maßstab doppelt vorhanden:** `distance()`/`place()` und `SCALE_GLSL` in `display-scale.ts`. Immer gemeinsam ändern.
 - **Maßstab 0 ist der Standard** (logarithmisch, Körper vergrößert) und hat keinen eigenen Knopf. Zurück führen „Alle“ oder ein zweiter Klick auf den aktiven Maßstab.
+- **Ebenenwechsel:** `openRegion` in `app.ts` blendet über, wenn der gewählte Bereich zu einer anderen Ebene gehört. Beim Zoomen führt `PASSAGES` in `registry.ts` weiter, siehe „Fließender Zoom“.
+- **Jede Ebene hat ihre eigene Uhr** (`timeline` mit Tempostufen und Anzeige). `app.ts` merkt sich den Stand beim Wechsel.
 - **Bereiche sind Zoomstufen**, keine Ebenen: Im logarithmischen Maßstab passt auch das Universum in die Szene. Beim Zoomen wechselt der Bereich von selbst (`followRegion` in `app.ts`), bei 1:1 gibt es nur das Sonnensystem.
 - **Details hängen am Zoom:** `isWorthShowing` zeigt Monde und Namen erst, wenn sie am Bildschirm weit genug auseinander liegen. Alle Monde haben dieselbe Zoomgrenze (`MAX_MOON_VIEW_DISTANCE`), egal was gewählt ist.
 - **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`.
@@ -59,14 +63,21 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
 - **Achsen:** Ekliptik ist die x-z-Ebene, y zeigt nach oben.
 
+### Fließender Zoom
+
+- **Größe der Ansicht in Lichtjahren** ist das gemeinsame Maß (`lightYearsAt`/`radiusAt` je Ebene). `PASSAGES` sagt, ab wann welche Ebene dran ist und was danach in der Mitte steht. Reihenfolge nach außen: Sonnensystem, Milchstraße rund um die Sonne, wieder die Sonnensystem-Ebene für „Alles“.
+- **Der Himmel springt nicht:** `galacticFrame` rechnet die Blickrichtung um, `CameraRig.takeOver` übernimmt sie samt Schräglage und richtet die Kamera erst beim Weiterzoomen auf. Das alte Bild verblasst darüber (`ui/dissolve.ts`).
+- **Schnelles Zoomen** wird an der Schwelle festgehalten (`findEntrance`, `pendingPassage`), sonst würde die Milchstraße übersprungen.
+- Kein Wechsel beim Blick von innen, während eines Flugs und bei echten Abständen.
+
 ### Milchstraße
 
 - **Eigene Ebene mit echten Abständen:** 1 Einheit = 1000 Lichtjahre, Zentrum im Ursprung, Sonne auf der negativen x-Achse, y zum galaktischen Nordpol. Umrechnungen nur in `coordinates.ts`.
-- **Ebenenwechsel:** `openRegion` in `app.ts` blendet über, wenn der Bereich zu einer anderen Ebene gehört. Zoomen allein wechselt die Ebene nicht.
-- **Keine Zeit:** `timeline` ist `null`, dann fehlen Datum und Tempo in der Leiste.
+- **Drehung:** Alles dreht sich starr, einmal in 230 Mio. Jahren (`timeline.ts`). Das ist vereinfacht und steht so im Zeitreise-Dialog.
 - **`galaxy-map.ts` ist die Quelle für das Aussehen:** Dichte alter Sterne, junger Sterne und Staub von oben, aus den Armen in `data/spiral-arms.ts`. Nebelschein, Sterne und rosa Wolken richten sich danach.
 - **Nebelschein** (`objects/haze.ts`) wird je Bildpunkt entlang des Blicks aufsummiert, in kleinerer Auflösung. Die Helligkeit regelt `updateObjects`, damit Zentrum und Kante nicht überstrahlen.
-- **Kataloge** liegen als JSON vor, Lichtjahre von der Sonne in galaktischen Achsen. Die Quellen stehen in der Infokarte der Milchstraße und müssen dort bleiben.
+- **Kataloge** liegen als JSON vor, Lichtjahre von der Sonne in galaktischen Achsen. Die Bedingungen stehen in `shared/DATA-LICENSES.md`.
+- **Alpha Centauri** ist eine eigene Ebene mit Jahren statt Mio. Jahren. Die Bahn von A und B ist mit gemessenen Positionen von 2010 bis 2019 geprüft.
 
 ## Typische Änderungen
 
@@ -77,7 +88,8 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Bereich im Menü:** Eintrag in `data/regions.ts`, Musik dazu in `data/moods.ts`.
 - **Großer Moment:** Zeile in `data/moments.ts`. Leeres Ziel zeigt das ganze System.
 - **Neues sichtbares Ding:** Datei in `objects/`, in `index.ts` der Ebene anlegen und in `updateObjects` nachführen.
-- **Neue Ebene:** Ordner unter `levels/` mit einer Funktion, die ein `Level` liefert, plus Einträge in `registry.ts`.
+- **Neue Ebene:** Ordner unter `levels/` mit einer Funktion, die ein `Level` liefert, plus Einträge in `registry.ts`, für den Zoom auch in `PASSAGES`.
+- **Neue Daten, Bilder oder Programme anderer:** Eintrag in `credits.ts`, Lizenztexte in `public/licenses/`, Datendateien in `shared/DATA-LICENSES.md`.
 - **Farben der Oberfläche:** CSS-Variablen in `ui/styles.css`.
 
 ## Bedienung
@@ -103,9 +115,10 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Achsdrehung: bis 1 Tag pro Sekunde bei allen exakt. Darüber wird nur verlangsamt, was sonst flimmert (mehr als 2,5 Umdrehungen pro Sekunde). Monde bleiben immer im Takt ihrer Bahn. Halley dreht sich nicht.
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.
 - Musik entsteht live im Browser (`engine/music.ts`), ohne Dateien und Lizenzen. Sie ist von Anfang an ein, hörbar aber erst nach dem ersten Klick oder Tastendruck, weil Browser das verlangen.
-- Planetenbilder und Mond: Solar System Scope, CC BY 4.0, angepasst (4096 × 2048, Mond 3840 × 1920, Uranus und Neptun 2048 × 1024). Die Quelle muss genannt bleiben, sie steht im Zeitreise-Dialog.
+- Planetenbilder und Mond: Solar System Scope, CC BY 4.0, angepasst (4096 × 2048, Mond 3840 × 1920, Uranus und Neptun 2048 × 1024). Die Quelle muss genannt bleiben.
 - Sterne am Himmel des Sonnensystems sind echt, bis 6,5 mag, aus `levels/shared/bright-stars.json` (HYG 4.4, CC BY-SA 4.0, Quelle muss genannt werden). Das Band der Milchstraße dahinter ist illustrativ.
-- Sternbilder: gekürzt aus d3-celestial (Olaf Frohn, BSD). Der Lizenztext in `public/licenses/` und die Nennung im Zeitreise-Dialog müssen bleiben.
+- Sternbilder: gekürzt aus d3-celestial (Olaf Frohn, BSD). Lizenztext und Nennung müssen bleiben.
+- **Alle Nennungen** stehen in „Quellen & Lizenzen“ (Knopf „i“ oben). Die Sternhaufen beruhen auf Gaia-Daten der ESA (CC BY-NC 3.0 IGO): Die Seite darf damit nicht kommerziell sein, auch keine Werbung zeigen.
 - „Mein Himmel“ rechnet vom Erdmittelpunkt aus: Der Mond kann bis etwa 1° abweichen, die Lichtbrechung der Luft fehlt.
 - Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
@@ -128,7 +141,7 @@ SIM.jumpTo(Date.parse('1986-02-09'), 'Halley')
 
 Gewünscht:
 
-1. Nahtloser Zoom vom Sonnensystem in die Milchstraße. Inhalte für den Bereich „Alles“ (bisher nur Entfernungsringe): Lokale Gruppe, Superhaufen, kosmisches Netz mit den bekanntesten Megastrukturen.
+1. Inhalte für den Bereich „Alles“ (bisher nur Entfernungsringe): Lokale Gruppe, Superhaufen, kosmisches Netz mit den bekanntesten Megastrukturen.
 2. Details zu Planeten (Umsetzung frei wählbar).
 
 Ideen, nicht entschieden: Raumsonden auf ihren Routen, geführte Touren, „Was wäre, wenn“ mit Schwerkraft-Simulation.

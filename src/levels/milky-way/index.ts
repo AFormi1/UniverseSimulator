@@ -1,9 +1,9 @@
-import { Group, MathUtils, Scene, Vector3 } from 'three';
+import { Group, MathUtils, Quaternion, Scene, Vector3 } from 'three';
 import type { Fact, Level, LevelFrame, LevelLabel } from '../../engine/level';
 import { DEG_TO_RAD, mix } from '../../engine/math';
 import { formatNumber } from '../../ui/format';
 import { MILKY_WAY_MOOD } from '../shared/moods';
-import { loadCatalogs } from './catalogs';
+import { loadCatalogs, type CatalogStar } from './catalogs';
 import { fromAzimuth, fromGalactic, lightYears, SUN_POSITION, toLightYears } from './coordinates';
 import { CENTER_ID, LANDMARKS, SUN_ID, type Landmark } from './data/landmarks';
 import { MILKY_WAY_REGION } from './data/regions';
@@ -15,6 +15,7 @@ import { createHaze } from './objects/haze';
 import { createLandmarkMesh, type LandmarkMesh } from './objects/landmark-mesh';
 import { createStarClusters } from './objects/star-clusters';
 import { createStarDust } from './objects/star-dust';
+import { GALAXY_TIMELINE, sunOrbits } from './timeline';
 
 // distances to the Sun, as a share of the view height, between which a landmark appears
 const LANDMARK_HIDDEN_SEPARATION = 0.03;
@@ -32,9 +33,15 @@ const CENTER_GLARE_DISTANCE = 22;
 // height of the camera above the plane, as a share of its distance, at which the disc no longer counts as edge-on
 const OPEN_VIEW_HEIGHT = 0.5;
 
+// shows the nearest stars, from closer up the view belongs to the solar system
+const SUN_VIEW_DISTANCE = 0.05;
+// one landmark stands for both stars
+const ALPHA_CENTAURI_HIPPARCOS_IDS = [71681, 71683];
+const Y_AXIS = new Vector3(0, 1, 0);
+
 interface SceneLandmark {
   readonly landmark: Landmark;
-  // in the scene without flattening
+  // in the scene today and without flattening
   readonly position: Vector3;
   readonly mesh: LandmarkMesh;
   readonly label: LevelLabel;
@@ -61,6 +68,8 @@ export async function createMilkyWay(): Promise<Level> {
   const viewHeight = { value: 1 };
   // 1 = flat for the 2D view
   let flatness = 0;
+  // around the y axis, 0 today
+  let rotation = 0;
 
   const haze = createHaze(scene, map, viewHeight);
   const galaxy = new Group();
@@ -71,7 +80,9 @@ export async function createMilkyWay(): Promise<Level> {
   const setDustEdgeOn = createStarDust(galaxy, map);
   createGlowingClouds(galaxy, map, catalogs.starFormingRegions, viewHeight);
   createStarClusters(sunNeighbourhood, catalogs);
-  createBrightStars(sunNeighbourhood, catalogs.brightStars);
+  const hasLandmark = ([, , , , , hipparcosId]: CatalogStar): boolean =>
+    ALPHA_CENTAURI_HIPPARCOS_IDS.includes(hipparcosId);
+  createBrightStars(sunNeighbourhood, catalogs.brightStars.filter((star) => !hasLandmark(star)));
 
   const landmarks = new Map(
     LANDMARKS.map((landmark, index): [string, SceneLandmark] => {
@@ -85,7 +96,8 @@ export async function createMilkyWay(): Promise<Level> {
         radius: lightYears(landmark.radius),
         isVisible: false,
       };
-      const mesh = createLandmarkMesh(sunNeighbourhood, landmark, fromSun, index);
+      const style = { ...landmark, radius: lightYears(landmark.radius) };
+      const mesh = createLandmarkMesh(sunNeighbourhood, style, fromSun, index);
       return [landmark.id, { landmark, position: fromSun.clone().add(SUN_POSITION), mesh, label }];
     }),
   );
@@ -110,7 +122,7 @@ export async function createMilkyWay(): Promise<Level> {
   };
 
   function place(position: Vector3): Vector3 {
-    const placed = position.clone();
+    const placed = position.clone().applyAxisAngle(Y_AXIS, rotation);
     placed.y *= 1 - flatness;
     return placed;
   }
@@ -134,17 +146,26 @@ export async function createMilkyWay(): Promise<Level> {
     regions: [MILKY_WAY_REGION],
     homeRegionId: MILKY_WAY_REGION.id,
     maxDistance: 900,
+    hasSkyMap: false,
     scaleModes: [],
-    timeline: null,
+    timeline: GALAXY_TIMELINE,
     labels: [...[...landmarks.values()].map(({ label }) => label), ...armLabels.map(({ label }) => label)],
 
-    updatePositions() {},
+    galacticFrame: () => new Quaternion().setFromAxisAngle(Y_AXIS, rotation),
+    lightYearsAt: toLightYears,
+    radiusAt: lightYears,
+
+    updatePositions(timeMs) {
+      // clockwise when seen from the north
+      rotation = -sunOrbits(timeMs) * 2 * Math.PI;
+    },
     anchorOf: (id) => place(findLandmark(id).position),
     radiusOf: (id) => lightYears(findLandmark(id).landmark.radius),
     rotationOf: () => null,
     horizonOf: () => null,
     closeUpPose(id, { azimuth, isNarrow }) {
       const { landmark } = findLandmark(id);
+      if (id === SUN_ID) return { distance: SUN_VIEW_DISTANCE, polarAngle: 1.2, azimuth };
       return { distance: lightYears(landmark.radius) * (isNarrow ? 9 : 6), polarAngle: 1.2, azimuth };
     },
 
@@ -160,6 +181,7 @@ export async function createMilkyWay(): Promise<Level> {
       const { camera, origin, cameraDistance } = frame;
       galaxy.position.copy(origin).negate();
       galaxy.scale.y = 1 - flatness;
+      galaxy.rotation.y = rotation;
       const { smoothstep } = MathUtils;
       const outsideShare = smoothstep(cameraDistance, 0, FULL_EXPOSURE_DISTANCE);
       const heightShare = Math.abs(camera.position.y) / (cameraDistance || 1);
@@ -169,7 +191,7 @@ export async function createMilkyWay(): Promise<Level> {
         mix(INSIDE_EXPOSURE, 1, outsideShare) *
         mix(1, EDGE_ON_EXPOSURE, edgeOn) *
         mix(CENTER_EXPOSURE, 1, smoothstep(centerDistance, 0, CENTER_GLARE_DISTANCE));
-      haze.update(camera, origin, exposure);
+      haze.update(camera, origin, rotation, exposure);
       setDustEdgeOn(edgeOn);
 
       for (const { label, position } of landmarks.values()) label.position.copy(place(position)).sub(origin);
@@ -180,7 +202,7 @@ export async function createMilkyWay(): Promise<Level> {
         landmark.label.isVisible = visibility > 0.5;
       }
       for (const { label, position } of armLabels) {
-        label.position.copy(position).sub(origin);
+        label.position.copy(place(position)).sub(origin);
         label.isVisible = cameraDistance > ARM_LABEL_MIN_DISTANCE && cameraDistance < ARM_LABEL_MAX_DISTANCE;
       }
     },

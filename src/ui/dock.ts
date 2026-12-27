@@ -1,9 +1,7 @@
-import { MAX_RATE_INDEX, RATES } from '../engine/clock';
-import type { Level, RegionLink } from '../engine/level';
+import type { Level, RegionLink, Timeline } from '../engine/level';
 import { prefersReducedMotion } from '../engine/motion';
 import type { AppState } from '../engine/state';
 import { markPressed, onButtonPick, onClick, query } from './dom';
-import { formatDate, formatWeekdayTime } from './format';
 import { createRegionMenu } from './region-menu';
 
 interface DockOptions {
@@ -28,14 +26,15 @@ export interface Dock {
 const PAUSE_ICON = 'M6 4h4v16H6zM14 4h4v16h-4z';
 const PLAY_ICON = 'M7 4l14 8-14 8z';
 
-const rateDescription = (rateIndex: number): string =>
-  rateIndex
-    ? `${RATES[Math.abs(rateIndex)].label} pro Sekunde${rateIndex < 0 ? ', rückwärts' : ''}`
-    : RATES[0].label;
+function describeRate({ rates }: Timeline, rateIndex: number): string {
+  const { label } = rates[Math.abs(rateIndex)];
+  return rateIndex ? `${label} pro Sekunde${rateIndex < 0 ? ', rückwärts' : ''}` : label;
+}
 
 export function createDock(options: DockOptions): Dock {
   const chips = query('#chips');
   let homeRegionId = '';
+  let timeline: Timeline;
   onButtonPick('#chips', (id) => options.selectTarget(id));
   onClick('#all', () => options.showAll());
   const regionMenu = createRegionMenu({
@@ -44,8 +43,6 @@ export function createDock(options: DockOptions): Dock {
   });
 
   const rateSlider = query<HTMLInputElement>('#rate');
-  rateSlider.min = String(-MAX_RATE_INDEX);
-  rateSlider.max = String(MAX_RATE_INDEX);
   rateSlider.addEventListener('input', () => options.setRate(Number(rateSlider.value)));
   onClick('#play', () => options.togglePlay());
   onClick('#now', () => options.jumpToNow());
@@ -72,7 +69,11 @@ export function createDock(options: DockOptions): Dock {
       chips.innerHTML = level.targets
         .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
         .join('');
-      query('#ctl').hidden = !level.timeline;
+      timeline = level.timeline;
+      rateSlider.min = String(1 - timeline.rates.length);
+      rateSlider.max = String(timeline.rates.length - 1);
+      // real time only makes sense where something moves within minutes
+      query('#now').hidden = !timeline.hasCalendar;
     },
     refresh(state) {
       markPressed('#chips', state.isTargetFocused ? state.focusId : '');
@@ -81,12 +82,13 @@ export function createDock(options: DockOptions): Dock {
       regionMenu.refresh(state.regionId);
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);
       rateSlider.value = String(state.rateIndex);
-      query('#spd label').textContent = rateDescription(state.rateIndex);
+      query('#spd label').textContent = describeRate(timeline, state.rateIndex);
       scrollToPressedChip();
     },
     showTime(timeMs) {
-      query('#date b').textContent = formatDate(timeMs);
-      query('#date span').textContent = formatWeekdayTime(timeMs);
+      const { title, detail } = timeline.describe(timeMs);
+      query('#date b').textContent = title;
+      query('#date span').textContent = detail;
     },
   };
 }

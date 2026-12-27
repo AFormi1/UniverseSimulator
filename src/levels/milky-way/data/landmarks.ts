@@ -2,6 +2,7 @@ import type { Fact, FocusTarget } from '../../../engine/level';
 
 export const SUN_ID = 'Sonne';
 export const CENTER_ID = 'SgrA';
+export const ALPHA_CENTAURI_ID = 'AlphaCen';
 
 // how a landmark is drawn, the numbers are used in landmark.frag.glsl
 export const LANDMARK_LOOKS = {
@@ -11,6 +12,7 @@ export const LANDMARK_LOOKS = {
   'globular-cluster': 3,
   'black-hole': 4,
   galaxy: 5,
+  planet: 6,
 } as const;
 
 export interface Landmark extends FocusTarget {
@@ -32,6 +34,15 @@ export const LANDMARKS: readonly Landmark[] = [
       { label: 'Umlauf ums Zentrum', value: 'rund 230 Mio. Jahre' },
       { label: 'Tempo', value: 'rund 850 000 km/h' },
       { label: 'Zu Hause im', value: 'Orionarm' },
+    ],
+  },
+  {
+    id: ALPHA_CENTAURI_ID, name: 'Alpha Centauri', color: '#ffe0a0', look: 'star', galactic: [315.74, -0.686, 4.365], radius: 0.05,
+    description: 'Unsere Nachbarn: zwei sonnenähnliche Sterne und der Rote Zwerg Proxima, der nächste Stern nach der Sonne.',
+    distanceText: '4,2 bis 4,4 Lichtjahre',
+    facts: [
+      { label: 'Sterne', value: '3' },
+      { label: 'Voyager 1 bräuchte', value: 'rund 75 000 Jahre' },
     ],
   },
   {
@@ -113,12 +124,6 @@ export const LANDMARKS: readonly Landmark[] = [
     id: 'Tuc47', name: '47 Tucanae', color: '#ffe0b0', look: 'globular-cluster', galactic: [305.9, -44.9, 14700], radius: 60,
     description: 'Zweithellster Kugelsternhaufen am Himmel, von der Südhalbkugel aus mit freiem Auge zu sehen.',
     facts: [{ label: 'Sterne', value: 'rund 1 Mio.' }],
-  },
-  {
-    id: 'Proxima', name: 'Proxima Centauri', color: '#ff9c6b', look: 'star', galactic: [313.9, -1.9, 4.25], radius: 0.05,
-    description: 'Der nächste Stern nach der Sonne, ein kleiner Roter Zwerg mit mindestens einem Planeten.',
-    distanceText: '4,2 Lichtjahre',
-    facts: [{ label: 'Voyager 1 bräuchte', value: 'rund 75 000 Jahre' }],
   },
   {
     id: 'Sirius', name: 'Sirius', color: '#cfe0ff', look: 'star', galactic: [227.2, -8.9, 8.6], radius: 0.1,

@@ -1,7 +1,10 @@
 import { MathUtils, Scene, SphereGeometry, Vector3 } from 'three';
+import { CALENDAR_RATES } from '../../engine/clock';
 import type { Level, LevelFrame, LevelLabel } from '../../engine/level';
 import { DEG_TO_RAD, mix } from '../../engine/math';
 import { prefersReducedMotion } from '../../engine/motion';
+import { formatDate, formatWeekdayTime } from '../../ui/format';
+import { LIGHT_YEAR_AU } from '../shared/units';
 import { updateRotation, type SpinningBody } from './body-rotation';
 import { createBodyState, findState, updateBodyPositions } from './body-state';
 import { BODIES, SUN_ID, type CelestialBody } from './data/bodies';
@@ -10,6 +13,7 @@ import { moodFor } from './data/moods';
 import { HOME_REGION_ID, REGIONS } from './data/regions';
 import { DisplayScale } from './display-scale';
 import { createClosestApproachFinder, describeBody } from './facts';
+import { GALACTIC_FRAME } from './galactic-frame';
 import { horizonFrame } from './horizon-frame';
 import { createAsteroidBelts } from './objects/asteroid-belts';
 import { createBodyMeshFactory, type BodyMesh } from './objects/body-mesh';
@@ -233,15 +237,24 @@ export function createSolarSystem(): Level {
     regions: REGIONS,
     homeRegionId: HOME_REGION_ID,
     maxDistance: 1200,
+    hasSkyMap: true,
     scaleModes: ['Abstände 1:1', 'Alles 1:1'],
     timeline: {
       range: TIME_RANGE,
+      rates: CALENDAR_RATES,
+      initialRateIndex: 4,
+      hasCalendar: true,
+      describe: (timeMs) => ({ title: formatDate(timeMs), detail: formatWeekdayTime(timeMs) }),
       moments: HISTORIC_MOMENTS,
       note:
-        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ. Planetenbilder: Solar System Scope (solarsystemscope.com), CC BY 4.0, angepasst. Sterne: HYG 4.4 (astronexus.com), CC BY-SA 4.0, Auswahl. Sternbilder: d3-celestial von Olaf Frohn, BSD-Lizenz.',
+        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ.',
       findUpcomingMoments,
     },
     labels: [...[...states.values()].map((state) => state.label), ...distanceRings.labels, ...horizon.labels, ...skyMap.labels],
+
+    galacticFrame: () => GALACTIC_FRAME,
+    lightYearsAt: (radius) => DisplayScale.radiusAuAt(radius) / LIGHT_YEAR_AU,
+    radiusAt: (lightYears) => scale.distance(lightYears * LIGHT_YEAR_AU),
 
     updatePositions: (timeMs) => updateBodyPositions(states, timeMs, scale),
     anchorOf(id, cameraDistance) {
