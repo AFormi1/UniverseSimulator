@@ -26,7 +26,7 @@ export const CALENDAR_RATES: readonly Rate[] = [
 export const timeRate = (state: AppState, rates: readonly Rate[]): number =>
   state.isPlaying ? Math.sign(state.rateIndex || 1) * rates[Math.abs(state.rateIndex)].secondsPerSecond : 0;
 
-// returns true when the time has just run into a limit of the range
+// starts over at the other end of the range so that the animation never stops, returns true when it has just done so
 export function advanceTime(
   state: AppState,
   deltaSeconds: number,
@@ -34,8 +34,8 @@ export function advanceTime(
 ): boolean {
   if (!state.isPlaying) return false;
   const timeMs = state.timeMs + deltaSeconds * 1e3 * timeRate(state, rates);
-  state.timeMs = Math.min(range.maxMs, Math.max(range.minMs, timeMs));
-  if (state.timeMs === timeMs) return false;
-  state.isPlaying = false;
-  return true;
+  const isInRange = timeMs >= range.minMs && timeMs <= range.maxMs;
+  if (isInRange) state.timeMs = timeMs;
+  else state.timeMs = timeMs > range.maxMs ? range.minMs : range.maxMs;
+  return !isInRange;
 }

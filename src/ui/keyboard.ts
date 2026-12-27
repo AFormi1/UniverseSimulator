@@ -2,6 +2,7 @@ interface KeyboardActions {
   isBlocked(): boolean;
   togglePlay(): void;
   openSearch(): void;
+  toggleFullPicture(): void;
   zoom(factor: number): void;
   showOverview(): void;
   changeRate(step: number): void;
@@ -21,6 +22,9 @@ export function attachKeyboard(actions: KeyboardActions): void {
         // otherwise the letter would end up in the search field
         event.preventDefault();
         actions.openSearch();
+        break;
+      case 'f':
+        actions.toggleFullPicture();
         break;
       case '+':
         actions.zoom(0.8);

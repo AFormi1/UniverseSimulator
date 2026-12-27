@@ -13,6 +13,7 @@ import { createClock, createState, type AppState, type Clock, type LookMode } fr
 import { createCreditsDialog, type Credit } from './ui/credits-dialog';
 import { createDissolve } from './ui/dissolve';
 import { createDock } from './ui/dock';
+import { createFullPicture } from './ui/full-picture';
 import { onClick, query } from './ui/dom';
 import { createInfoCard } from './ui/info-card';
 import { attachKeyboard } from './ui/keyboard';
@@ -50,6 +51,8 @@ export interface App {
   setScaleMode(mode: number): void;
   setDimension(dimension: AppState['dimension']): void;
   jumpTo(timeMs: number, targetId?: string): void;
+  // closes what is open, false when there is nothing to go back from
+  goBack(): boolean;
   frame(nowMs: number): void;
 }
 
@@ -110,11 +113,8 @@ export function startApp(
     return region;
   };
 
-  const overviewDistance = (radius: number): number =>
-    rig.overviewDistance(radius, width < NARROW_WIDTH ? 290 : 150);
-
   const overviewPose = (regionId: string): Pose => ({
-    distance: overviewDistance(findRegion(regionId).radius),
+    distance: rig.overviewDistance(findRegion(regionId).radius),
     polarAngle: OVERVIEW_POLAR_ANGLE,
     azimuth: findRegion(regionId).overviewAzimuth ?? OVERVIEW_AZIMUTH,
   });
@@ -125,7 +125,7 @@ export function startApp(
     if (state.scaleMode !== DEFAULT_SCALE_MODE) return ownRegionId ?? level.homeRegionId;
     const index = regionsBySize.findIndex((region, i) => {
       const next = regionsBySize[i + 1];
-      return !next || distance < overviewDistance(Math.sqrt(region.radius * next.radius));
+      return !next || distance < rig.overviewDistance(Math.sqrt(region.radius * next.radius));
     });
     const ownIndex = regionsBySize.findIndex(({ id }) => id === ownRegionId);
     return regionsBySize[Math.max(index, ownIndex)].id;
@@ -331,7 +331,7 @@ export function startApp(
     showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
     resize();
     // starts further out than the overview and flies in
-    rig.distance = overviewDistance(findRegion(level.homeRegionId).radius) * (prefersReducedMotion ? 1 : 1.9);
+    rig.distance = rig.overviewDistance(findRegion(level.homeRegionId).radius) * (prefersReducedMotion ? 1 : 1.9);
     rig.pan.set(0, 0, 0);
     rig.centerOn(focusAnchor());
   }
@@ -352,7 +352,7 @@ export function startApp(
       const largerRegion =
         regionsBySize.find(({ radius }) => radius > viewRadius) ?? regionsBySize[regionsBySize.length - 1];
       const nextRegion = isInward ? findRegion(level.homeRegionId) : largerRegion;
-      rig.takeOver(orientation.premultiply(level.galacticFrame()), viewRadius, overviewDistance(nextRegion.radius));
+      rig.takeOver(orientation.premultiply(level.galacticFrame()), viewRadius, rig.overviewDistance(nextRegion.radius));
     }
     rig.centerOn(focusAnchor());
     state.regionId = regionIdAt(rig.distance);
@@ -616,8 +616,9 @@ export function startApp(
     const deltaSeconds = Math.min(0.1, (nowMs - lastFrameMs) / 1e3);
     lastFrameMs = nowMs;
     if (advanceTime(state, deltaSeconds, level.timeline)) {
-      refresh();
-      showToast('Ende des Zeitraums');
+      // the scene still shows the end, which fades into the start
+      renderer.render(level.scene, rig.camera);
+      dissolve();
     }
     rig.advanceTransition(nowMs);
     level.updatePositions(state.timeMs);
@@ -661,7 +662,8 @@ export function startApp(
     const isNarrow = width < NARROW_WIDTH;
     document.documentElement.style.setProperty('--dock', `${dockHeight}px`);
     const cardHeight = isNarrow && state.card ? query('#card').offsetHeight : 0;
-    rig.resize(width, height, dockHeight + cardHeight - (isNarrow ? 110 : 50));
+    const controlsInset = dockHeight + cardHeight - (isNarrow ? 110 : 50);
+    rig.resize(width, height, fullPicture.isOn ? 0 : controlsInset);
   }
 
   function togglePlay(): void {
@@ -681,6 +683,16 @@ export function startApp(
     refresh();
   }
 
+  function goBack(): boolean {
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+    if (dialog) dialog.close();
+    else if (fullPicture.isOn) fullPicture.leave();
+    else if (state.insideTargetId !== null) leaveViewpoint();
+    else if (state.card) closeCard();
+    else return false;
+    return true;
+  }
+
   function changeRate(step: number): void {
     const maxIndex = level.timeline.rates.length - 1;
     setRate(Math.max(-maxIndex, Math.min(maxIndex, state.rateIndex + step)));
@@ -692,6 +704,7 @@ export function startApp(
     showToast('Heute');
   }
 
+  const fullPicture = createFullPicture(resize);
   const topBar = createTopBar({
     toggleMusic() {
       music.toggle();
@@ -756,8 +769,13 @@ export function startApp(
     isBlocked: () => timeDialog.isOpen || placeDialog.isOpen || creditsDialog.isOpen || searchDialog.isOpen,
     togglePlay,
     openSearch: () => void searchDialog.open(),
+    toggleFullPicture: () => (fullPicture.isOn ? fullPicture.leave() : fullPicture.enter()),
     zoom,
-    showOverview: () => (state.insideTargetId === null ? showEverything() : leaveViewpoint()),
+    showOverview() {
+      if (fullPicture.isOn) fullPicture.leave();
+      else if (state.insideTargetId === null) showEverything();
+      else leaveViewpoint();
+    },
     changeRate,
   });
   attachPointerInput(canvas, {
@@ -768,6 +786,10 @@ export function startApp(
     isTouchPanning: () => state.dimension === 2,
     pressTurnButton: () => setDimension(3),
     tap(x, y) {
+      if (fullPicture.isOn) {
+        fullPicture.leave();
+        return;
+      }
       const targetId = labels.pick(x, y);
       if (targetId !== null) showInfo(targetId);
     },
@@ -780,5 +802,5 @@ export function startApp(
   resize();
   renderer.setAnimationLoop(frame);
 
-  return { state, camera: rig, renderer, goTo, openRegion, lookAroundFrom, setScaleMode, setDimension, jumpTo, frame };
+  return { state, camera: rig, renderer, goTo, openRegion, lookAroundFrom, setScaleMode, setDimension, jumpTo, goBack, frame };
 }

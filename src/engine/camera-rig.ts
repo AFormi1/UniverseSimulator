@@ -73,6 +73,11 @@ export class CameraRig {
     return this.flight !== null;
   }
 
+  // the field of view belongs to the height, so an upright screen has to be further away to show the same width
+  private get widthShare(): number {
+    return Math.min(1, this.width / this.height);
+  }
+
   // half of what fits into the height of the view
   get viewRadius(): number {
     return this.distance * HALF_FIELD_TANGENT;
@@ -123,9 +128,8 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  overviewDistance(radius: number, reservedHeight: number): number {
-    const aspect = Math.min(1, this.width / Math.max(1, this.height - reservedHeight));
-    return (radius / (HALF_FIELD_TANGENT * Math.max(0.55, aspect))) * 0.95;
+  overviewDistance(radius: number): number {
+    return (radius / (HALF_FIELD_TANGENT * this.widthShare)) * 0.95;
   }
 
   // Continues a view of another level: first with the same orientation, then it turns to the usual view while the user
@@ -244,7 +248,7 @@ export class CameraRig {
   }
 
   update(deltaSeconds: number, minDistance: number, maxDistance: number): void {
-    this.distance = Math.min(maxDistance, Math.max(minDistance, this.distance));
+    this.distance = Math.min(maxDistance / this.widthShare, Math.max(minDistance, this.distance));
     if (this.isInsideTarget) {
       this.camera.position.set(0, 0, 0);
       this.camera.lookAt(this.lookDirection());

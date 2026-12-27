@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="space">#08070B</color>
+
+    <style name="Theme.UniverseSimulator" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/space</item>
+        <item name="android:colorAccent">#FF6F52</item>
+    </style>
+</resources>

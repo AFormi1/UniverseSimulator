@@ -21,8 +21,14 @@ export function createInfoCard(options: InfoCardOptions): InfoCard {
   const description = query('#card p');
   const list = query('#card dl');
   const shortcutButton = query<HTMLButtonElement>('#shortcut');
+  const toggle = query('#card-toggle');
   let shortcutTimeMs = 0;
+  let shownSubject: FocusTarget | Region | null = null;
 
+  // only matters on a narrow screen, where the details would cover the picture
+  const setExpanded = (isExpanded: boolean): void => toggle.setAttribute('aria-expanded', String(isExpanded));
+
+  onClick('#card-toggle', () => setExpanded(toggle.getAttribute('aria-expanded') !== 'true'));
   onClick('#close', () => options.close());
   onClick('#fly', () => options.fly());
   onClick('#look-around', () => options.lookAround());
@@ -32,6 +38,8 @@ export function createInfoCard(options: InfoCardOptions): InfoCard {
     // null hides the card
     show(subject) {
       card.hidden = !subject;
+      if (subject !== shownSubject) setExpanded(false);
+      shownSubject = subject;
       title.textContent = subject?.name ?? '';
       description.textContent = subject?.description ?? '';
       query('#card small').textContent = (subject && 'note' in subject && subject.note) || '';

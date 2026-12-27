@@ -5,7 +5,7 @@ Set-Location $PSScriptRoot
 $url = 'http://localhost:5173/'
 try {
     $page = Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 3
-    $isRunning = $page.Content.Contains('<title>Sonnensystem live</title>')
+    $isRunning = $page.Content.Contains('<title>Universe Simulator</title>')
 } catch {
     $isRunning = $false
 }

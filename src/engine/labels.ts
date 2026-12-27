@@ -65,10 +65,16 @@ export class LabelLayer {
       element.classList.toggle('big', isBig);
       // the text points away from the parent, so the two labels stay apart
       const parentAnchor = label.parentTargetId && this.anchorOf(label.parentTargetId);
-      const isOnLeft = !!anchor && !!parentAnchor && anchor.x < parentAnchor.x;
-      element.classList.toggle('left', isOnLeft);
       const offset = isBig ? pixelRadius * 0.75 : 0;
-      const point = anchor && { x: isOnLeft ? anchor.x - offset - label.width : anchor.x + offset, y: anchor.y };
+      const leftX = anchor && anchor.x - offset - label.width;
+      const rightX = anchor && anchor.x + offset;
+      const fitsLeft = leftX !== null && leftX >= 0;
+      const fitsRight = rightX !== null && rightX + label.width <= width;
+      const prefersLeft = !!anchor && !!parentAnchor && anchor.x < parentAnchor.x;
+      // unless the screen ends there
+      const isOnLeft = prefersLeft ? fitsLeft || !fitsRight : fitsLeft && !fitsRight;
+      element.classList.toggle('left', isOnLeft);
+      const point = anchor && { x: isOnLeft ? leftX! : rightX!, y: anchor.y };
       if (point) placed.textLeft = point.x;
       const isFree = (y: number): boolean =>
         !!point &&

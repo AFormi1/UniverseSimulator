@@ -2,8 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Sonnensystem live</title>
+<title>Universe Simulator</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08070b">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -15,12 +20,16 @@
   <div class="seg pan" id="dim" role="group" aria-label="Ansicht"><button data-v="3">3D</button><button data-v="2">2D</button></div>
   <button id="search-open" class="pan" aria-label="Suchen" title="Suchen (Taste S)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
   <button id="music" class="pan" aria-label="Musik" aria-pressed="true" title="Musik ein oder aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg></button>
+  <button id="full-picture" class="pan" aria-label="Vollbild" title="Nur das Bild, ohne Leisten (Taste F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   <button id="about" class="pan" aria-label="Quellen und Lizenzen" title="Quellen &amp; Lizenzen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/></svg></button>
 </header>
 <section id="card" class="pan" hidden>
-  <h2></h2><button class="x" id="close" aria-label="Schließen">×</button><p></p><dl></dl><button class="link" id="shortcut"></button>
+  <h2></h2><button id="card-toggle" aria-label="Details" aria-expanded="false" aria-controls="card-details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button class="x" id="close" aria-label="Schließen">×</button>
+  <div id="card-details">
+  <p></p><dl></dl><button class="link" id="shortcut"></button>
   <div id="card-actions"><button id="fly">Hinfliegen</button><button id="look-around" title="Setzt dich in die Mitte des Himmelskörpers">Von hier aus umsehen</button></div>
   <small></small>
+  </div>
 </section>
 <div id="viewpoint" class="pan" hidden><span></span><button id="corotate" aria-pressed="false" title="Der Himmel dreht sich wie für jemanden, der dort steht">Mitdrehen</button><button id="my-sky" aria-pressed="false" title="Der Himmel über deinem Ort, mit Horizont">Mein Himmel</button><button id="sky-map" aria-pressed="false">Sternbilder</button><button id="choose-place">Ort</button><button id="leave">Verlassen</button></div>
 <div id="dock" class="pan">

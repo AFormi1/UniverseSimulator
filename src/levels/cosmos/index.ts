@@ -136,7 +136,8 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
         text: target.name,
         width: target.name.length * 7.5 + 16,
         targetId: target.id,
-        parentTargetId: target.hostId,
+        // the other large galaxies make room for the name of the Milky Way
+        parentTargetId: target.hostId ?? (target.disc && MILKY_WAY_ID),
         color: target.color,
         position: new Vector3(),
         // a cluster must not cover the galaxies in it or catch their clicks

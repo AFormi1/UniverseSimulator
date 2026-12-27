@@ -4,7 +4,7 @@ Weltraumsimulator für den Browser. Heute: das Sonnensystem, Alpha Centauri, ein
 
 ## Anforderungen
 
-- Läuft komplett im Browser, kein Backend. Später liefert ein kleiner Webserver die Dateien aus.
+- Läuft komplett im Browser, kein Backend. Später liefert ein kleiner Webserver die Dateien aus. Dazu gibt es eine Android-App mit derselben Seite.
 - Total einfach zu bedienen, am PC und am Smartphone. Top Aussehen. Flüssig.
 - 3D und 2D, Zoom, Play/Pause, Geschwindigkeit, Zeitreise, Maßstab umschaltbar.
 - Einfach zu ändern, ohne große Tests, wenig Token-Verbrauch.
@@ -30,6 +30,8 @@ Kommen Daten, Bilder, Musik, Schriften oder Programme anderer dazu, gehört die 
 | `npm run dev` | Entwickeln, http://localhost:5173 |
 | `npm run build` | Typprüfung und fertige Seite in `dist/`, läuft in jedem Ordner eines Webservers |
 | `npm run preview` | `dist/` ansehen, http://localhost:4173 |
+| `.\android\gradlew.bat -p android assembleRelease` | Android-App, baut die Seite vorher selbst. APK in `android/app/build/outputs/apk/release/`. Braucht `JAVA_HOME` (`jbr` von Android Studio) |
+| `node scripts/make-icons.mjs` | zeichnet das Icon und erzeugt alle Größen für Web und Android |
 | `node scripts/prepare-galaxy-data.mjs` | Stern- und Haufenkataloge neu laden und aufbereiten, nur bei Bedarf |
 | `node scripts/prepare-cosmos-data.mjs` | dasselbe für die Galaxienkataloge, Rechenweg in `nearby-universe.mjs` |
 | `node scripts/prepare-cosmic-web.mjs` | dasselbe für das kosmische Netz (SDSS, rund 690 000 Galaxien) |
@@ -52,6 +54,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | `src/levels/cosmos/` | alles außerhalb der Milchstraße bis zur Hintergrundstrahlung; die Milchstraße in der Mitte zeichnet deren eigene Ebene |
 | `src/levels/alpha-centauri/` | Alpha Centauri mit Proxima, gezeichnet in die Szene der Milchstraße |
 | `src/levels/solar-system/` | das Sonnensystem: Daten, Bahnen, Maßstab, sichtbare Objekte, Shader |
+| `android/` | Kotlin-App `at.iam.universesimulator`: zeigt `dist/` offline in einer WebView |
 | `sonnensystem/` | erste Version als eine Datei, nur Referenz, nicht bearbeiten |
 
 **Regel:** `engine/` und `ui/` importieren nichts aus `levels/` und kennen keine Planeten. Was die Oberfläche zeigt, liefert die Ebene über `Level`.
@@ -73,6 +76,10 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Orbits hängen am Zoom:** `orbitOpacity` blendet sie nah an einem Körper aus und wenn sie am Bildschirm winzig sind.
 - **Asteroidengürtel hängen am Zoom:** Von weitem sind nur die hellsten Punkte da, näher kommen schwache dazu. Ganz nah und ganz weit weg blendet der Shader `asteroid-belts.vert.glsl` alle aus.
 - **Oberflächenbilder** (`objects/surface-map.ts`) werden erst beim Heranzoomen geladen, bis dahin gilt das berechnete Muster im Shader.
+- **Zeit läuft im Kreis:** Am Ende des Zeitraums geht es am anderen Ende weiter (`advanceTime`), das alte Bild verblasst darüber.
+- **Hochformat:** `widthShare` in `camera-rig.ts` rückt die Kamera so weit weg, dass Übersichten und größte Zoomstufe in die Breite passen. Namen, die am Rand nicht passen, stehen auf der anderen Seite.
+- **Infokarte am Smartphone:** zeigt nur den Namen, Antippen klappt sie auf. Bei jedem neuen Objekt ist sie wieder zu.
+- **Vollbild** (`ui/full-picture.ts`): blendet Leisten, Karten und Namen aus und nutzt das Vollbild des Browsers, wenn es eines gibt.
 - **Kugeln bleiben rund:** Alles wird winkeltreu (stereografisch) projiziert, in Shadern mit `project()` statt `projectionMatrix *`, im Code mit `projectToClip()`. Beides steht in `engine/projection.ts`, immer gemeinsam ändern.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
 - **Achsen:** Ekliptik ist die x-z-Ebene, y zeigt nach oben.
@@ -124,6 +131,14 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Hintergrundstrahlung** (`objects/background-radiation.ts`): Kugel mit der Planck-Karte, nur auf der abgewandten Seite, sonst würde sie alles verdecken. Als Ziel `BACKGROUND_ID` gewählt wird sie heller, „Von hier aus umsehen“ zeigt sie allein von innen.
 - **Große Punktmengen** laufen über `objects/catalog-layer.ts`: laden erst ab einer Kameraentfernung und blenden ein.
 
+### Android-App
+
+- **Neue Version:** `versionCode` und `versionName` in `android/app/build.gradle.kts` erhöhen.
+- **Keine Logik in Kotlin:** Alles steckt in der Webseite. Kotlin liefert nur die Dateien aus, dazu Vollbild, Standort, Zurück-Taste und Links.
+- **Zurück-Taste** ruft `SIM.goBack()`. Ist dort nichts mehr zu schließen, geht die App in den Hintergrund.
+- **Kein Internetrecht** im Manifest: Externe Links öffnet der Browser, Lizenztexte ein Dialog.
+- **Icon** nie von Hand ändern, immer über `scripts/make-icons.mjs`.
+
 ### Suche
 
 - **Findet alles** aus dem Menü und alle Ziele aller Ebenen, ohne die Ebenen zu laden: `loadSearchEntries` in `registry.ts` liest nur deren Listen. Neue Ziele in einer bestehenden Liste sind von selbst dabei, eine neue Ebene muss dort eingetragen werden.
@@ -156,6 +171,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | Von einem Körper aus umsehen | „Von hier aus umsehen“ in der Infokarte, zurück mit „Verlassen“ oder `Esc` | ebenso |
 | Eigener Sternenhimmel | Erde → „Von hier aus umsehen“ → „Mein Himmel“, Koordinaten über „Ort“ | ebenso |
 | Suchen | Lupe oder Taste `S` | Lupe |
+| Vollbild, nur das Bild | Taste `F` oder Knopf, zurück mit Klick oder `Esc` | Knopf, zurück mit Antippen |
 | Play/Pause | Leertaste | Knopf |
 | Tempo | Pfeil links/rechts, Regler, `−` `+` | Regler, `−` `+` |
 | Zu heute | „Heute“ (Tempo bleibt), „Jetzt“ (in Echtzeit) | ebenso |
@@ -191,7 +207,9 @@ SIM.setDimension(2)                    // 2 oder 3
 SIM.jumpTo(Date.parse('1986-02-09'), 'Halley')
 ```
 
-**Noch offen:** echtes Smartphone, Safari, Firefox, Bildrate auf schwächeren Geräten.
+**Geprüft:** Android-App auf einem Galaxy (SM-S942B), 60 Bilder pro Sekunde vom Sonnensystem bis zum kosmischen Netz.
+
+**Noch offen:** Safari, Firefox, Bildrate auf schwächeren Geräten.
 
 ## Ausbau
 

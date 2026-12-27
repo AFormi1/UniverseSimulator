@@ -118,4 +118,10 @@ export const CREDITS: readonly Credit[] = [
     source: { text: 'Saira, The Saira Project Authors', url: 'https://fontsource.org/fonts/saira-semi-condensed' },
     license: licenseText('saira.txt', 'SIL Open Font License'),
   },
+  {
+    usedFor: 'Android-App',
+    source: { text: 'AndroidX, The Android Open Source Project', url: 'https://developer.android.com/jetpack/androidx' },
+    license: licenseText('apache-2.0.txt', 'Apache-Lizenz 2.0'),
+    remark: 'Dazu Kotlin und kotlinx.coroutines von JetBrains, unter derselben Lizenz.',
+  },
 ];
