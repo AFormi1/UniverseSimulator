@@ -7,9 +7,9 @@ import { formatDate, formatNumber, formatWeekdayTime } from '../../ui/format';
 import { fromGalactic, lightYears } from '../milky-way/coordinates';
 import { ALPHA_CENTAURI_ID, SUN_ID } from '../milky-way/data/landmarks';
 import { createLandmarkMesh } from '../milky-way/objects/landmark-mesh';
+import { createLineMaterial } from '../shared/line-material';
 import { LIGHT_YEAR_AU } from '../shared/units';
 import { ALPHA_CENTAURI_REGION, HISTORIC_MOMENTS, PLANET, PROXIMA, STAR_A, STAR_B, type Member } from './data';
-import { createOrbitMaterial } from './orbit-material';
 import {
   PAIR_CLOSEST_MS,
   PAIR_PERIOD_MS,
@@ -49,7 +49,6 @@ function findUpcomingMoments(timeMs: number): Moment[] {
 // The neighbours of the Sun, drawn into the Milky Way but with a clock for years instead of millions of years.
 export function createAlphaCentauri(galaxy: Level): Level {
   const scene = new Scene();
-  scene.add(galaxy.scene);
   // 1 = flat for the 2D view
   let flatness = 0;
   const center = new Vector3();
@@ -88,7 +87,7 @@ export function createAlphaCentauri(galaxy: Level): Level {
   function createOrbit(member: Member, periodMs: number, offsetAuAt: (timeMs: number) => Vector3): Line {
     const points = Array.from({ length: ORBIT_SEGMENTS + 1 }, (_, i) => offsetAuAt((i / ORBIT_SEGMENTS) * periodMs));
     const geometry = createGeometry({ position: [points.flatMap((point) => point.toArray()), 3] });
-    return addObject(scene, new Line(geometry, createOrbitMaterial(member.color)));
+    return addObject(scene, new Line(geometry, createLineMaterial(member.color)));
   }
   const pairOrbits = [
     createOrbit(STAR_A, PAIR_PERIOD_MS, (timeMs) => pairOffsetAu(timeMs).multiplyScalar(SHARE_A)),
@@ -175,6 +174,8 @@ export function createAlphaCentauri(galaxy: Level): Level {
     },
 
     updateObjects(frame) {
+      // shared with other levels, so it is taken back each time
+      if (galaxy.scene.parent !== scene) scene.add(galaxy.scene);
       // the landmark that stands for the whole system is not drawn
       galaxy.updateObjects({ ...frame, insideTargetId: ALPHA_CENTAURI_ID });
       const { cameraDistance, origin } = frame;

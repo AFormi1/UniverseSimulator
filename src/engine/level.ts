@@ -44,6 +44,8 @@ export interface Region {
   readonly description: string;
   // in scene units at the default scale
   readonly radius: number;
+  // direction the overview is seen from, where the usual one hides something
+  readonly overviewAzimuth?: number;
   readonly facts: readonly Fact[];
   // small print: what is measured, what is made up and where it comes from
   readonly note?: string;
@@ -63,11 +65,13 @@ export interface Passage {
   readonly isInward: boolean;
 }
 
-// a region in the menu, which spans all levels
+// an entry of the region menu, which spans all levels
 export interface RegionLink {
+  // the one of the region, unless the entry leads to a target
   readonly id: string;
   readonly name: string;
   readonly levelId: string;
+  readonly targetId?: string;
 }
 
 export interface TimeRange {

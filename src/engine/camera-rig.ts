@@ -21,6 +21,9 @@ const INSIDE_FIELD_OF_VIEW = 60;
 const MIN_FIELD_OF_VIEW = 0.5;
 const MAX_FIELD_OF_VIEW = 100;
 const INSIDE_NEAR = 1e-4;
+const MIN_FAR = 9e3;
+// in camera distances
+const FAR_SHARE = 20;
 
 const shortestTurn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -44,7 +47,7 @@ interface Settling {
 }
 
 export class CameraRig {
-  readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 9e3);
+  readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, MIN_FAR);
   distance = 70;
   polarAngle = 1.05;
   azimuth = OVERVIEW_AZIMUTH;
@@ -252,6 +255,7 @@ export class CameraRig {
       this.circleTarget();
       this.camera.near = this.distance * 0.03;
     }
+    this.camera.far = Math.max(MIN_FAR, this.distance * FAR_SHARE);
     this.viewOffset =
       this.viewOffset === null || prefersReducedMotion
         ? this.targetViewOffset

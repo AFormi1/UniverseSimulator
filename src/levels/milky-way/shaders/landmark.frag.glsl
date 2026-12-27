@@ -50,6 +50,7 @@ void main() {
   else if (look == 3) light = stars(d, 34., .95 * exp(-2.6 * d)) * .8 + color * (.75 * exp(-7. * d) + .16 * exp(-3. * d * d));
   else if (look == 4) light = blackHole(d);
   else if (look == 6) light = color * sqrt(max(0., 1. - d * d)) * smoothstep(1., .96, d);
+  else if (look == 7) light = color * exp(-4.5 * d) + vec3(.4) * exp(-14. * d);
   else light = nebula(d * mix(.8, 1.3, abs(p.y))) * .55 + stars(d, 40., .35 * exp(-2.5 * d * d)) * .5 + color * .22 * exp(-4. * d * d);
   vec3 point = color * exp(-7. * d * d) * .8 + vec3(.5) * exp(-30. * d * d);
   gl_FragColor = vec4(mix(light * smoothstep(1.7, 1.2, d), point, smallness) * visibility, 1.);

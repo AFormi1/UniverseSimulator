@@ -5,6 +5,7 @@ export const REGION_NAMES = {
   solarSystem: 'Unser Sonnensystem',
   milkyWay: 'Milchstraße',
   alphaCentauri: 'Alpha Centauri',
+  localGroup: 'Lokale Gruppe',
 };
 
 export const MILKY_WAY_FACTS: readonly Fact[] = [

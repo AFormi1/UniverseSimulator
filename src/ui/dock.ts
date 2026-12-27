@@ -1,4 +1,4 @@
-import type { Level, RegionLink, Timeline } from '../engine/level';
+import type { Level, Region, RegionLink, Timeline } from '../engine/level';
 import { prefersReducedMotion } from '../engine/motion';
 import type { AppState } from '../engine/state';
 import { markPressed, onButtonPick, onClick, query } from './dom';
@@ -6,6 +6,7 @@ import { createRegionMenu } from './region-menu';
 
 interface DockOptions {
   regionLinks: readonly RegionLink[];
+  outermostRegionId: string;
   selectTarget(targetId: string): void;
   selectRegion(regionId: string): void;
   showAll(): void;
@@ -33,7 +34,7 @@ function describeRate({ rates }: Timeline, rateIndex: number): string {
 
 export function createDock(options: DockOptions): Dock {
   const chips = query('#chips');
-  let homeRegionId = '';
+  let regions: readonly Region[] = [];
   let timeline: Timeline;
   onButtonPick('#chips', (id) => options.selectTarget(id));
   onClick('#all', () => options.showAll());
@@ -65,7 +66,7 @@ export function createDock(options: DockOptions): Dock {
 
   return {
     showLevel(level) {
-      homeRegionId = level.homeRegionId;
+      regions = level.regions;
       chips.innerHTML = level.targets
         .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
         .join('');
@@ -77,9 +78,9 @@ export function createDock(options: DockOptions): Dock {
     },
     refresh(state) {
       markPressed('#chips', state.isTargetFocused ? state.focusId : '');
-      const isEverythingShown = !state.isTargetFocused && state.regionId === homeRegionId;
+      const isEverythingShown = !state.isTargetFocused && state.regionId === options.outermostRegionId;
       query('#all').setAttribute('aria-pressed', String(isEverythingShown));
-      regionMenu.refresh(state.regionId);
+      regionMenu.refresh(state, regions.find(({ id }) => id === state.regionId)?.name ?? '');
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);
       rateSlider.value = String(state.rateIndex);
       query('#spd label').textContent = describeRate(timeline, state.rateIndex);

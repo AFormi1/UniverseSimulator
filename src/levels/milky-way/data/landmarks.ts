@@ -13,6 +13,7 @@ export const LANDMARK_LOOKS = {
   'black-hole': 4,
   galaxy: 5,
   planet: 6,
+  elliptical: 7,
 } as const;
 
 export interface Landmark extends FocusTarget {

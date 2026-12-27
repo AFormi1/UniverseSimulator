@@ -15,7 +15,7 @@ void main() {
 }
 `;
 
-export const createOrbitMaterial = (color: string): ShaderMaterial =>
+export const createLineMaterial = (color: string): ShaderMaterial =>
   createMaterial(
     VERTEX_SHADER,
     FRAGMENT_SHADER,

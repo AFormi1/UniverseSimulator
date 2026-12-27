@@ -2,6 +2,7 @@ import type { Credit } from './ui/credits-dialog';
 
 const CC_BY = { text: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/deed.de' };
 const CC_BY_SA = { text: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/deed.de' };
+const CC_0 = { text: 'CC0 1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/deed.de' };
 const CC_BY_NC_IGO = { text: 'CC BY-NC 3.0 IGO', url: 'https://creativecommons.org/licenses/by-nc/3.0/igo/deed.en' };
 
 // paths start at index.html, the texts are in public/licenses/
@@ -48,6 +49,12 @@ export const CREDITS: readonly Credit[] = [
     usedFor: 'Spiralarme und Sternentstehungsgebiete',
     source: { text: 'Reid u. a. 2019, ApJ 885, 131', url: 'https://arxiv.org/abs/1910.03357' },
     remark: 'Messwerte aus den Tabellen 1 und 2, umgerechnet.',
+  },
+  {
+    usedFor: 'Zwerggalaxien',
+    source: { text: 'Local Volume Database von A. B. Pace', url: 'https://github.com/apace7/local_volume_database' },
+    license: CC_0,
+    remark: 'Version 1.1.3, Auswahl, umgerechnet. Studie: Pace 2025, arXiv 2411.07424.',
   },
   {
     usedFor: 'Alpha Centauri',

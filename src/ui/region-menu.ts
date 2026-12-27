@@ -1,4 +1,5 @@
 import type { RegionLink } from '../engine/level';
+import type { AppState } from '../engine/state';
 import { onButtonPick, onClick, query } from './dom';
 
 interface RegionMenuOptions {
@@ -7,7 +8,10 @@ interface RegionMenuOptions {
 }
 
 // not a select element: picking the current region again has to work too
-export function createRegionMenu(options: RegionMenuOptions): { refresh(regionId: string): void } {
+export function createRegionMenu(options: RegionMenuOptions): {
+  // the name stands for a region without an entry of its own
+  refresh(state: AppState, regionName: string): void;
+} {
   const toggle = query('#region-toggle');
   const menu = query('#region-menu');
   menu.innerHTML = options.regionLinks
@@ -33,11 +37,13 @@ export function createRegionMenu(options: RegionMenuOptions): { refresh(regionId
   });
 
   return {
-    refresh(regionId) {
+    refresh({ focusId, isTargetFocused, regionId }, regionName) {
+      const current =
+        options.regionLinks.find(({ targetId }) => isTargetFocused && targetId === focusId) ??
+        options.regionLinks.find(({ id }) => id === regionId);
+      query('#region-toggle span').textContent = current?.name ?? regionName;
       for (const button of menu.querySelectorAll('button')) {
-        const isCurrent = button.dataset.v === regionId;
-        button.setAttribute('aria-checked', String(isCurrent));
-        if (isCurrent) query('#region-toggle span').textContent = button.textContent;
+        button.setAttribute('aria-checked', String(button.dataset.v === current?.id));
       }
     },
   };

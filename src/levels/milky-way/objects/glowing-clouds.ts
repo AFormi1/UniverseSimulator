@@ -3,6 +3,7 @@ import { createGeometry, createMaterial, GLOW_OPTIONS } from '../../../engine/ma
 import { gaussianRandom } from '../../../engine/math';
 import { fromCatalog, SUN_POSITION, type CatalogPosition } from '../coordinates';
 import { MAP_RADIUS, type GalaxyMap } from '../galaxy-map';
+import farDimming from '../shaders/far-dimming.glsl?raw';
 import fragmentShader from '../shaders/glowing-clouds.frag.glsl?raw';
 import vertexShader from '../shaders/glowing-clouds.vert.glsl?raw';
 
@@ -32,7 +33,7 @@ export function createGlowingClouds(
   }
 
   const geometry = createGeometry({ position: [positions, 3], s: [sizes, 1] });
-  const points = new Points(geometry, createMaterial(vertexShader, fragmentShader, { viewHeight }, GLOW_OPTIONS));
+  const points = new Points(geometry, createMaterial(farDimming + vertexShader, fragmentShader, { viewHeight }, GLOW_OPTIONS));
   points.frustumCulled = false;
   parent.add(points);
 }

@@ -2,6 +2,7 @@ import { MathUtils, Points, type Object3D } from 'three';
 import { createGeometry, createMaterial, GLOW_OPTIONS } from '../../../engine/materials';
 import { gaussianRandom } from '../../../engine/math';
 import { MAP_RADIUS, type GalaxyMap } from '../galaxy-map';
+import farDimming from '../shaders/far-dimming.glsl?raw';
 import fragmentShader from '../shaders/round-point.frag.glsl?raw';
 import vertexShader from '../shaders/star-dust.vert.glsl?raw';
 
@@ -37,7 +38,7 @@ export function createStarDust(parent: Object3D, map: GalaxyMap): (edgeOn: numbe
 
   const geometry = createGeometry({ position: [positions, 3], c: [colors, 3] });
   const edgeOn = { value: 0 };
-  const points = new Points(geometry, createMaterial(vertexShader, fragmentShader, { edgeOn }, GLOW_OPTIONS));
+  const points = new Points(geometry, createMaterial(farDimming + vertexShader, fragmentShader, { edgeOn }, GLOW_OPTIONS));
   points.frustumCulled = false;
   parent.add(points);
   return (value) => {

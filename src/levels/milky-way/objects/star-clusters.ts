@@ -2,6 +2,7 @@ import { Points, type Object3D } from 'three';
 import { createGeometry, createMaterial, GLOW_OPTIONS } from '../../../engine/materials';
 import type { Catalogs } from '../catalogs';
 import { fromCatalog, type CatalogPosition } from '../coordinates';
+import farDimming from '../shaders/far-dimming.glsl?raw';
 import fragmentShader from '../shaders/round-point.frag.glsl?raw';
 import vertexShader from '../shaders/star-clusters.vert.glsl?raw';
 
@@ -24,7 +25,7 @@ export function createStarClusters(parent: Object3D, { openClusters, globularClu
   addClusters(globularClusters, GLOBULAR_CLUSTER);
 
   const geometry = createGeometry({ position: [positions, 3], c: [colors, 3], s: [sizes, 1] });
-  const points = new Points(geometry, createMaterial(vertexShader, fragmentShader, {}, GLOW_OPTIONS));
+  const points = new Points(geometry, createMaterial(farDimming + vertexShader, fragmentShader, {}, GLOW_OPTIONS));
   points.frustumCulled = false;
   parent.add(points);
 }

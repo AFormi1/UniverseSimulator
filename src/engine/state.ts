@@ -4,7 +4,7 @@ import { loadPlace, type Place } from './place';
 // what stands still for a camera inside a body: the stars, the body itself or the horizon of a place on it
 export type LookMode = 'stars' | 'body' | 'horizon';
 
-// each level has its own
+// each timeline has its own
 export interface Clock {
   timeMs: number;
   isPlaying: boolean;

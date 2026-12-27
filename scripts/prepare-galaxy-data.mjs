@@ -1,13 +1,8 @@
 // Downloads the star and cluster catalogues and writes the small extracts the app ships with.
 // Only needed when a catalogue or a selection changes: node scripts/prepare-galaxy-data.mjs
-//
-// All positions are light-years from the Sun in galactic axes:
-// x to the galactic centre, y in the direction of rotation, z to the galactic north pole.
-import { writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { download, fromGalactic, LIGHT_YEARS_PER_PARSEC, round, writeRows } from './catalog-tools.mjs';
 
-const LIGHT_YEARS_PER_PARSEC = 3.26156;
-const DEG_TO_RAD = Math.PI / 180;
 const FAINTEST_VISIBLE_MAGNITUDE = 6.5;
 // HYG marks unknown distances with 100 000 parsecs
 const MAX_STAR_DISTANCE_PARSECS = 5000;
@@ -21,26 +16,6 @@ const OPEN_CLUSTERS_URL =
   '&-out=GLON,GLAT,dist50&Type=o&CST=%3E5&CMDCl50=%3E0.5&GLON=';
 // the server is slow for the whole catalogue at once
 const LONGITUDE_RANGES = ['0..60', '60..90', '90..130', '130..200', '200..250', '250..285', '285..310', '310..360'];
-
-const outputUrl = (path) => new URL(`../src/levels/${path}`, import.meta.url);
-
-async function download(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${response.status} for ${url}`);
-  return Buffer.from(await response.arrayBuffer());
-}
-
-const round = (value, digits) => Number(value.toFixed(digits));
-
-function fromGalactic(longitudeDeg, latitudeDeg, distanceParsecs) {
-  const distance = distanceParsecs * LIGHT_YEARS_PER_PARSEC;
-  const planeDistance = distance * Math.cos(latitudeDeg * DEG_TO_RAD);
-  return [
-    planeDistance * Math.cos(longitudeDeg * DEG_TO_RAD),
-    planeDistance * Math.sin(longitudeDeg * DEG_TO_RAD),
-    distance * Math.sin(latitudeDeg * DEG_TO_RAD),
-  ];
-}
 
 // rotation from equatorial J2000 to galactic axes
 const EQUATORIAL_TO_GALACTIC = [
@@ -102,12 +77,6 @@ function parseMasers(html) {
     .map(([, longitude, latitude, parallaxMas]) =>
       fromGalactic(Number(longitude), Number(latitude), 1e3 / Number(parallaxMas)).map((value) => round(value, 0)),
     );
-}
-
-async function writeRows(path, rows, minimumCount) {
-  if (rows.length < minimumCount) throw new Error(`Only ${rows.length} rows for ${path}`);
-  await writeFile(outputUrl(path), `[\n${rows.map((row) => JSON.stringify(row)).join(',\n')}\n]\n`);
-  console.log(`${path}: ${rows.length}`);
 }
 
 const [stars, globularClusters, masers, ...openClusters] = await Promise.all(

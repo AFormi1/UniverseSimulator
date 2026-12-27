@@ -1,4 +1,5 @@
 import brightStarsUrl from '../shared/bright-stars.json?url';
+import { fetchRows } from '../shared/fetch-rows';
 import type { CatalogPosition } from './coordinates';
 import globularClustersUrl from './data/globular-clusters.json?url';
 import openClustersUrl from './data/open-clusters.json?url';
@@ -12,12 +13,6 @@ export interface Catalogs {
   readonly globularClusters: readonly CatalogPosition[];
   readonly openClusters: readonly CatalogPosition[];
   readonly starFormingRegions: readonly CatalogPosition[];
-}
-
-async function fetchRows<Row>(url: string): Promise<Row[]> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${response.status} for ${url}`);
-  return response.json();
 }
 
 // written by scripts/prepare-galaxy-data.mjs

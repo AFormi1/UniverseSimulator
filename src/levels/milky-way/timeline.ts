@@ -48,7 +48,7 @@ export const GALAXY_TIMELINE: Timeline = {
     { timeMs: inMillionYears(250), title: 'Die Kontinente der Erde sind vermutlich wieder vereint', targetId: '' },
   ],
   note:
-    'Vereinfacht: Die Galaxie dreht sich hier als Ganzes, einmal in 230 Mio. Jahren. In Wirklichkeit sind die Sterne innen schneller herum als außen, Kugelsternhaufen haben eigene Bahnen, und Nebel leben nur wenige Mio. Jahre.',
+    'Vereinfacht: Die Galaxie dreht sich hier als Ganzes, einmal in 230 Mio. Jahren. In Wirklichkeit sind die Sterne innen schneller herum als außen, Kugelsternhaufen haben eigene Bahnen, und Nebel leben nur wenige Mio. Jahre. Die anderen Galaxien stehen hier still, auch Andromeda, die uns in Wirklichkeit näher kommt.',
   describe,
   findUpcomingMoments: () => [],
 };

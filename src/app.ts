@@ -2,7 +2,7 @@ import { Vector3, type Quaternion, type WebGLRenderer } from 'three';
 import { CameraRig, FLAT_POLAR_ANGLE, OVERVIEW_AZIMUTH, OVERVIEW_POLAR_ANGLE } from './engine/camera-rig';
 import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
-import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, Transition } from './engine/level';
+import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, Timeline, Transition } from './engine/level';
 import { prefersReducedMotion } from './engine/motion';
 import { createMusic } from './engine/music';
 import { savePlace } from './engine/place';
@@ -54,6 +54,7 @@ export interface App {
 
 interface AppOptions {
   readonly regionLinks: readonly RegionLink[];
+  readonly outermostRegionId: string;
   readonly credits: readonly Credit[];
   loadLevel(levelId: string): Promise<Level>;
   readonly passages: readonly Passage[];
@@ -68,13 +69,17 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
   }
 }
 
-export function startApp(initialLevel: Level, { regionLinks, credits, passages, loadLevel }: AppOptions): App {
+export function startApp(
+  initialLevel: Level,
+  { regionLinks, outermostRegionId, credits, passages, loadLevel }: AppOptions,
+): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
   const renderer = createRendererOrExplain(canvas);
   const dissolve = createDissolve(canvas);
   const state = createState(level);
-  const clocks = new Map<string, Clock>();
+  // levels with the same timeline go on where the other one stopped
+  const clocks = new Map<Timeline, Clock>();
   const rig = new CameraRig();
   const music = createMusic(level.moodOf(null, state.regionId));
   let labels: LabelLayer;
@@ -109,7 +114,7 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
   const overviewPose = (regionId: string): Pose => ({
     distance: overviewDistance(findRegion(regionId)),
     polarAngle: OVERVIEW_POLAR_ANGLE,
-    azimuth: OVERVIEW_AZIMUTH,
+    azimuth: findRegion(regionId).overviewAzimuth ?? OVERVIEW_AZIMUTH,
   });
 
   // the regions change halfway between their overviews
@@ -295,10 +300,10 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
     rig.finishTransition();
     approach = null;
     const { timeMs, isPlaying, rateIndex } = state;
-    clocks.set(level.id, { timeMs, isPlaying, rateIndex });
+    clocks.set(level.timeline, { timeMs, isPlaying, rateIndex });
     level = newLevel;
     Object.assign(state, {
-      ...(clocks.get(level.id) ?? createClock(level.timeline)),
+      ...(clocks.get(level.timeline) ?? createClock(level.timeline)),
       focusId: level.homeTargetId,
       cardTargetId: level.homeTargetId,
       isTargetFocused: false,
@@ -445,11 +450,13 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
     }
   }
 
-  // shows a region from the menu, which may belong to another level
-  async function openRegion(regionId: string): Promise<void> {
+  // shows an entry of the region menu, which may belong to another level
+  async function openRegion(regionId: string, options: { card?: boolean } = { card: true }): Promise<void> {
     const link = regionLinks.find((candidate) => candidate.id === regionId);
     if (!link) throw new Error(`Unknown region: ${regionId}`);
-    if (link.levelId === level.id || (await changeLevel(link.levelId))) showRegion(regionId, { card: true });
+    if (link.levelId !== level.id && !(await changeLevel(link.levelId))) return;
+    if (link.targetId) goTo(link.targetId, options);
+    else showRegion(regionId, options);
   }
 
   // zooming in or out leads from one region to the next
@@ -566,7 +573,10 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
     else if (state.isTargetFocused) {
       const pose = targetPose(state.focusId);
       turn = rig.createTurn(pose.polarAngle, pose.azimuth);
-    } else turn = rig.createTurn(OVERVIEW_POLAR_ANGLE, OVERVIEW_AZIMUTH);
+    } else {
+      const pose = overviewPose(state.regionId);
+      turn = rig.createTurn(pose.polarAngle, pose.azimuth);
+    }
 
     const panHeight = rig.pan.y;
     rig.startTransition((progress) => {
@@ -649,7 +659,7 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
     refresh();
   }
 
-  const showHomeRegion = (): void => showRegion(level.homeRegionId);
+  const showEverything = (): void => void openRegion(outermostRegionId, {});
 
   function closeCard(): void {
     state.card = null;
@@ -677,9 +687,10 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
   });
   const dock = createDock({
     regionLinks,
+    outermostRegionId,
     selectTarget: (id) => goTo(id, { card: true }),
     selectRegion: (id) => void openRegion(id),
-    showAll: showHomeRegion,
+    showAll: showEverything,
     togglePlay,
     jumpToNow() {
       state.timeMs = Date.now();
@@ -724,7 +735,7 @@ export function startApp(initialLevel: Level, { regionLinks, credits, passages, 
     isBlocked: () => timeDialog.isOpen || placeDialog.isOpen || creditsDialog.isOpen,
     togglePlay,
     zoom,
-    showOverview: () => (state.insideTargetId === null ? showHomeRegion() : leaveViewpoint()),
+    showOverview: () => (state.insideTargetId === null ? showEverything() : leaveViewpoint()),
     changeRate,
   });
   attachPointerInput(canvas, {
