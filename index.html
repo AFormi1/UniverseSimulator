@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sonnensystem live</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="labels"></div>
+<header id="top">
+  <h1></h1>
+  <button id="action" class="pan"></button>
+  <div class="seg pan" id="scale" role="group" aria-label="Maßstab"></div>
+  <div class="seg pan" id="dim" role="group" aria-label="Ansicht"><button data-v="3">3D</button><button data-v="2">2D</button></div>
+</header>
+<section id="card" class="pan" hidden>
+  <h2></h2><button class="x" id="close" aria-label="Schließen">×</button><p></p><dl></dl><button class="link" id="shortcut"></button>
+</section>
+<div id="dock" class="pan">
+  <div id="chips"></div>
+  <div id="ctl">
+    <button id="play" aria-label="Abspielen oder anhalten"><svg viewBox="0 0 24 24"><path/></svg></button>
+    <button id="date" aria-label="Zeitreise: Datum wählen"><b></b><span></span></button>
+    <button id="now">Jetzt</button>
+    <div id="spd"><label for="rate"></label><input id="rate" type="range" step="1"></div>
+  </div>
+</div>
+<div id="toast" class="pan" role="status"></div>
+<dialog id="sheet" class="pan">
+  <h2>Zeitreise</h2><button class="x" id="sx" aria-label="Schließen">×</button>
+  <form id="tf"><input id="when" type="datetime-local" aria-label="Datum und Uhrzeit"><button class="go">Hinreisen</button></form>
+  <h3>Als Nächstes am Himmel</h3><div id="next"></div>
+  <h3>Große Momente</h3><div id="past"></div>
+  <p id="note"></p>
+</dialog>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

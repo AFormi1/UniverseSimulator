@@ -1,0 +1,71 @@
+import { MAX_RATE_INDEX, RATES } from '../engine/clock';
+import type { FocusTarget } from '../engine/level';
+import { prefersReducedMotion } from '../engine/motion';
+import type { AppState } from '../engine/state';
+import { markPressed, onButtonPick, onClick, query } from './dom';
+import { formatDate, formatWeekdayTime } from './format';
+
+interface DockOptions {
+  targets: readonly FocusTarget[];
+  selectTarget(targetId: string): void;
+  togglePlay(): void;
+  jumpToNow(): void;
+  setRate(rateIndex: number): void;
+  openTimeDialog(): void;
+}
+
+export interface Dock {
+  refresh(state: AppState): void;
+  showTime(timeMs: number): void;
+}
+
+const PAUSE_ICON = 'M6 4h4v16H6zM14 4h4v16h-4z';
+const PLAY_ICON = 'M7 4l14 8-14 8z';
+
+const rateDescription = (rateIndex: number): string =>
+  rateIndex
+    ? `${RATES[Math.abs(rateIndex)].label} pro Sekunde${rateIndex < 0 ? ', rückwärts' : ''}`
+    : RATES[0].label;
+
+export function createDock(options: DockOptions): Dock {
+  const chips = query('#chips');
+  chips.innerHTML =
+    '<button data-v="">Alle</button>' +
+    options.targets
+      .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
+      .join('');
+  onButtonPick('#chips', (id) => options.selectTarget(id));
+
+  const rateSlider = query<HTMLInputElement>('#rate');
+  rateSlider.min = String(-MAX_RATE_INDEX);
+  rateSlider.max = String(MAX_RATE_INDEX);
+  rateSlider.addEventListener('input', () => options.setRate(Number(rateSlider.value)));
+  onClick('#play', () => options.togglePlay());
+  onClick('#now', () => options.jumpToNow());
+  onClick('#date', () => options.openTimeDialog());
+
+  let scrolledToChip: string | undefined;
+  const scrollToPressedChip = (): void => {
+    const chip = document.querySelector<HTMLButtonElement>('#chips [aria-pressed=true]');
+    if (!chip || chip.dataset.v === scrolledToChip) return;
+    scrolledToChip = chip.dataset.v;
+    chips.scrollTo({
+      left: chip.offsetLeft - chips.offsetLeft - chips.clientWidth / 2 + chip.offsetWidth / 2,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  };
+
+  return {
+    refresh(state) {
+      markPressed('#chips', state.isCardOpen ? state.focusId : '');
+      query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);
+      rateSlider.value = String(state.rateIndex);
+      query('#spd label').textContent = rateDescription(state.rateIndex);
+      scrollToPressedChip();
+    },
+    showTime(timeMs) {
+      query('#date b').textContent = formatDate(timeMs);
+      query('#date span').textContent = formatWeekdayTime(timeMs);
+    },
+  };
+}
