@@ -17,7 +17,7 @@ vec2 mollweide(vec3 place) {
 
 void main() {
   // only the far side has the picture, otherwise it would hide what is inside
-  vec3 rim = vec3(.45, .6, 1.) * pow(1. - facing, 4.) * .35;
+  vec3 rim = vec3(.45, .6, 1.) * pow(max(0., 1. - facing), 4.) * .35;
   vec3 picture = gl_FrontFacing ? vec3(0.) : texture2D(map, mollweide(normalize(direction))).rgb;
   gl_FragColor = vec4((picture + rim) * visibility, 1.);
 }

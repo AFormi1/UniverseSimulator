@@ -81,6 +81,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Infokarte am Smartphone:** zeigt nur den Namen, Antippen klappt sie auf. Bei jedem neuen Objekt ist sie wieder zu.
 - **Vollbild** (`ui/full-picture.ts`): blendet Leisten, Karten und Namen aus und nutzt das Vollbild des Browsers, wenn es eines gibt.
 - **Kugeln bleiben rund:** Alles wird winkeltreu (stereografisch) projiziert, in Shadern mit `project()` statt `projectionMatrix *`, im Code mit `projectToClip()`. Beides steht in `engine/projection.ts`, immer gemeinsam ändern.
+- **Kein `pow()` mit negativer Basis in Shadern:** Am PC stimmt das Ergebnis trotzdem, manche Handys zeichnen Schwarz. Besser multiplizieren oder mit `max(0., …)` absichern.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
 - **Achsen:** Ekliptik ist die x-z-Ebene, y zeigt nach oben.
 

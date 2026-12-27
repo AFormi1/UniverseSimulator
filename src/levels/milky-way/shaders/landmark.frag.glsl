@@ -34,8 +34,9 @@ vec3 stars(float d, float cells, float density) {
 }
 
 vec3 blackHole(float d) {
-  float ring = exp(-pow((d - .42) / .07, 2.)) * (.7 - .35 * p.x / max(d, .01));
-  float disc = exp(-pow(p.y / .055, 2.)) * smoothstep(1.35, .4, abs(p.x)) * (.8 - .3 * p.x);
+  float offRing = (d - .42) / .07, offDisc = p.y / .055;
+  float ring = exp(-offRing * offRing) * (.7 - .35 * p.x / max(d, .01));
+  float disc = exp(-offDisc * offDisc) * smoothstep(1.35, .4, abs(p.x)) * (.8 - .3 * p.x);
   // the disc passes in front of the shadow, its far side is bent around it as the ring
   float shadow = smoothstep(.27, .36, d);
   return color * ((ring + .1 * exp(-2.5 * d)) * shadow + disc * .7);

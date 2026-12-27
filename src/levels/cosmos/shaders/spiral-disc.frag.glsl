@@ -9,11 +9,12 @@ const vec3 HYDROGEN = vec3(1., .35, .5);
 
 // brightness across an arm, the arms trail behind the rotation
 float arms(float angle, float shift) {
-  return pow(.5 + .5 * cos(armCount * (angle + shift)), 3.);
+  return pow(max(0., .5 + .5 * cos(armCount * (angle + shift))), 3.);
 }
 
 float ring(float d, float radius, float width) {
-  return exp(-pow((d - radius) / width, 2.));
+  float offset = (d - radius) / width;
+  return exp(-offset * offset);
 }
 
 void main() {

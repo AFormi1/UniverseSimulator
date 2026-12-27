@@ -8,7 +8,7 @@ uniform float mapAmount;
 
 void main() {
   vec3 N = normalize(n), W = normalize(w), p = q * s, col;
-  float d = dot(N, sun), fr = pow(1. - max(dot(N, W), 0.), 3.);
+  float d = dot(N, sun), fr = pow(1. - clamp(dot(N, W), 0., 1.), 3.);
   if (kind > 3.5) {
     float f = fbm(p + time * .05) * .6 + fbm(p * 3. - time * .08) * .5;
     col = mix(a, b, smoothstep(.3, .7, f));

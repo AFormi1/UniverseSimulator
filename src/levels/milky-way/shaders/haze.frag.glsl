@@ -60,7 +60,9 @@ void main() {
     density *= density;
     float u = dot(p.xz, BAR), v = dot(p.xz, vec2(-BAR.y, BAR.x));
     float bulge = 1.7 * exp(-2.1 * length(vec3(u / 5.4, v / 3.1, p.y / 2.3)));
-    float bar = .3 * exp(-pow(u / 14., 4.) - v * v / 3.4 - height / .7);
+    // no pow(), it is undefined for the negative half and turns black on some phones
+    float alongBar = u * u / 196.;
+    float bar = .3 * exp(-alongBar * alongBar - v * v / 3.4 - height / .7);
 
     vec3 glow = vec3(1., .78, .55) * density.r * .75 * exp(-height / .95);
     glow += vec3(.5, .68, 1.) * density.g * exp(-height / .4);
