@@ -15,7 +15,7 @@ Weltraumsimulator für den Browser. Heute: das Sonnensystem. Ziel: von Planeten-
 
 | Befehl | Zweck |
 |---|---|
-| `.\start.ps1` | startet alles und öffnet den Browser |
+| `start.cmd` (Doppelklick) oder `.\start.ps1` | startet alles und öffnet den Browser |
 | `npm install` | einmalig, erledigt `start.ps1` bei Bedarf selbst |
 | `npm run dev` | Entwickeln, http://localhost:5173 |
 | `npm run build` | Typprüfung und fertige Seite in `dist/`, läuft in jedem Ordner eines Webservers |
