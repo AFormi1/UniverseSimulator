@@ -81,11 +81,22 @@ export const CREDITS: readonly Credit[] = [
     remark: 'Nur Mitte und Größe. Form und Linien sind von uns.',
   },
   {
-    usedFor: 'Galaxien im kosmischen Netz',
+    usedFor: 'Galaxien im kosmischen Netz und Quasare',
     source: { text: 'Sloan Digital Sky Survey (SDSS), Data Release 18', url: 'https://www.sdss.org' },
     license: licenseText('sdss.txt', 'Gemeinfrei, mit Danksagung'),
     remark:
       'Auswahl, umgerechnet in Orte. Die violetten Teile sind gedrehte Kopien und keine Messung. Funding for the SDSS and SDSS-II has been provided by the Alfred P. Sloan Foundation, the Participating Institutions, the National Science Foundation, the U.S. Department of Energy, the National Aeronautics and Space Administration, the Japanese Monbukagakusho, the Max Planck Society, and the Higher Education Funding Council for England.',
+  },
+  {
+    usedFor: 'Karte der Hintergrundstrahlung',
+    source: { text: 'ESA und die Planck-Kollaboration', url: 'https://www.esa.int/ESA_Multimedia/Images/2013/03/Planck_CMB' },
+    license: { text: 'CC BY-SA 3.0 IGO', url: 'https://creativecommons.org/licenses/by-sa/3.0/igo/deed.de' },
+    remark: 'Stärker komprimiert und auf eine Kugel gelegt. Unsere Fassung steht unter derselben Lizenz.',
+  },
+  {
+    usedFor: 'Fernste Objekte',
+    source: { text: 'Naidu u. a. 2025 (MoM-z14)', url: 'https://arxiv.org/abs/2505.11263' },
+    remark: 'Quasar J0313−1806: Wang u. a. 2021, arXiv 2101.03179. Nur Messwerte.',
   },
   {
     usedFor: 'Alpha Centauri',

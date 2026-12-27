@@ -8,6 +8,7 @@ export const REGION_NAMES = {
   virgoSupercluster: 'Virgo-Superhaufen',
   nearbyUniverse: 'Nahes Universum',
   cosmicWeb: 'Kosmisches Netz',
+  observableUniverse: 'Beobachtbares Universum',
 };
 
 export const MILKY_WAY_FACTS: readonly Fact[] = [

@@ -121,12 +121,12 @@ export function startApp(
 
   // The regions change halfway between their overviews. A focused target may belong to a larger one.
   function regionIdAt(distance: number, targetId = state.isTargetFocused ? state.focusId : null): string {
-    if (state.scaleMode !== DEFAULT_SCALE_MODE) return level.homeRegionId;
+    const ownRegionId = targetId === null ? undefined : findTarget(targetId).regionId;
+    if (state.scaleMode !== DEFAULT_SCALE_MODE) return ownRegionId ?? level.homeRegionId;
     const index = regionsBySize.findIndex((region, i) => {
       const next = regionsBySize[i + 1];
       return !next || distance < overviewDistance(Math.sqrt(region.radius * next.radius));
     });
-    const ownRegionId = targetId === null ? undefined : findTarget(targetId).regionId;
     const ownIndex = regionsBySize.findIndex(({ id }) => id === ownRegionId);
     return regionsBySize[Math.max(index, ownIndex)].id;
   }

@@ -4,7 +4,7 @@ import { createGeometry } from '../../../engine/materials';
 import { lightYears } from '../../milky-way/coordinates';
 import { createLineMaterial } from '../../shared/line-material';
 
-const RING_LIGHT_YEARS = [1e6, 2e6, 3e6, 20e6, 40e6, 60e6, 200e6, 400e6, 600e6, 1e9, 2e9, 3e9];
+const RING_LIGHT_YEARS = [1e6, 2e6, 3e6, 20e6, 40e6, 60e6, 200e6, 400e6, 600e6, 1e9, 2e9, 3e9, 10e9, 20e9, 30e9];
 // sizes at which a ring is useful, as a share of the camera distance
 const MIN_SHARE = 0.08;
 const MAX_SHARE = 2;

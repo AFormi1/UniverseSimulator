@@ -7,21 +7,23 @@ import { SUN_ID } from '../milky-way/data/landmarks';
 import { createLandmarkMesh, type LandmarkMesh } from '../milky-way/objects/landmark-mesh';
 import { sunOrbits } from '../milky-way/timeline';
 import { fetchBytes, fetchRows } from '../shared/fetch-data';
-import { LOCAL_GROUP_MOOD, SUPERCLUSTER_MOOD } from '../shared/moods';
+import { LOCAL_GROUP_MOOD, SUPERCLUSTER_MOOD, UNIVERSE_MOOD } from '../shared/moods';
 import { isCluster, LANIAKEA_ID } from './data/clusters';
-import cosmicWebFillingUrl from './data/cosmic-web-filling.bin?url';
-import cosmicWebUrl from './data/cosmic-web.bin?url';
+import { BACKGROUND_ID, BACKGROUND_RADIUS, isDistantObject } from './data/distant-objects';
 import dwarfGalaxiesUrl from './data/dwarf-galaxies.json?url';
 import { MILKY_WAY_ID, type CosmosTarget } from './data/galaxies';
 import laniakeaFlowUrl from './data/laniakea-flow.bin?url';
 import nearbyGalaxiesUrl from './data/nearby-galaxies.bin?url';
-import { COSMOS_REGIONS, LOCAL_GROUP_REGION } from './data/regions';
+import { COSMOS_REGIONS, LOCAL_GROUP_REGION, OBSERVABLE_UNIVERSE_REGION } from './data/regions';
 import { COSMOS_TARGETS } from './data/targets';
-import { createCosmicWeb, FILLING_LOOK, MEASURED_LOOK, type CosmicWeb } from './objects/cosmic-web';
+import { createBackgroundRadiation } from './objects/background-radiation';
+import { createLazyLayers } from './objects/catalog-layer';
+import { loadCosmicWeb } from './objects/cosmic-web';
 import { createDistanceRings } from './objects/distance-rings';
 import { createDwarfGalaxies, type CatalogDwarfGalaxy } from './objects/dwarf-galaxies';
 import { createLaniakea, createLaniakeaUniforms } from './objects/laniakea';
 import { createNearbyGalaxies } from './objects/nearby-galaxies';
+import { loadQuasars } from './objects/quasars';
 import { createSpiralGalaxy, type SpiralGalaxy } from './objects/spiral-galaxy';
 
 // distance to its host, as a share of the view height, from which on a small galaxy is named
@@ -44,14 +46,23 @@ const MIN_FAR_BRIGHTNESS = 0.4;
 const WEB_SHOWN_DISTANCES = [2e6, 5e6] as const;
 const WEB_LOAD_DISTANCE = 700e3;
 const MIN_WEB_VISIBILITY = 0.15;
-const MIN_SHOWN_WEB_SHARE = 0.005;
 const NEARBY_SHARE_IN_WEB = 0.08;
-// how fast the web appears once it is loaded, per second
-const WEB_FADE_RATE = 2;
+// and the web makes room for the quasars around it
+const UNIVERSE_DISTANCES = [12e6, 45e6] as const;
+const WEB_SHARE_IN_UNIVERSE = 0.012;
+const QUASARS_LOAD_DISTANCE = 5e6;
+const QUASARS_SHOWN_DISTANCES = [7e6, 35e6] as const;
+const BACKGROUND_SHOWN_DISTANCES = [15e6, 70e6] as const;
+// it is a bright picture, the names in front of it have to stay readable
+const BACKGROUND_BRIGHTNESS = { inside: 0.6, selected: 0.45, behindOthers: 0.13 };
+const QUASARS_SHARE_BEFORE_BACKGROUND = 0.25;
+// where its name stands on its edge
+const BACKGROUND_LABEL_DIRECTION = new Vector3(0.55, 0.35, -0.76).normalize();
 // from inside a galaxy they are the sky
 const INSIDE_NEARBY_VISIBILITY = 0.6;
 // a cluster is named once the camera is this far away, as a share of its distance from us
 const MIN_CLUSTER_LABEL_SHARE = 0.2;
+const MIN_DISTANT_LABEL_SHARE = 0.6;
 const LANIAKEA_SHOWN_DISTANCES = [150e3, 500e3] as const;
 // while something else is selected
 const LANIAKEA_BACKGROUND_SHARE = 0.75;
@@ -107,24 +118,9 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
   const nearbyUniverse = createCatalogGroup((aroundSun) => aroundSun.add(nearbySpace));
   const nearbyGalaxies = createNearbyGalaxies(nearbySpace, nearbyCatalog, laniakeaUniforms);
   const laniakea = createLaniakea(scene, nearbySpace, laniakeaFlow, laniakeaUniforms);
-  // large and only needed far out, so nothing waits for it
-  const webs: CosmicWeb[] = [];
-  let webShare = 0;
-  let webLoading: 'none' | 'requested' | 'failed' = 'none';
-  async function loadCosmicWeb(): Promise<void> {
-    webLoading = 'requested';
-    try {
-      const [measured, filling] = await Promise.all([cosmicWebUrl, cosmicWebFillingUrl].map(fetchBytes));
-      webs.push(
-        createCosmicWeb(nearbySpace, measured, MEASURED_LOOK),
-        createCosmicWeb(nearbySpace, filling, FILLING_LOOK),
-      );
-    } catch (error) {
-      // tried again the next time the camera gets there
-      webLoading = 'failed';
-      console.error(error);
-    }
-  }
+  const cosmicWeb = createLazyLayers(WEB_LOAD_DISTANCE, () => loadCosmicWeb(nearbySpace));
+  const quasars = createLazyLayers(QUASARS_LOAD_DISTANCE, () => loadQuasars(nearbySpace));
+  const backgroundRadiation = createBackgroundRadiation(scene);
   const milkyWayGlow = createLandmarkMesh(
     scene,
     { radius: GLOW_RADIUS, look: 'elliptical', color: '#ffe2b0' },
@@ -144,7 +140,7 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
         color: target.color,
         position: new Vector3(),
         // a cluster must not cover the galaxies in it or catch their clicks
-        radius: isCluster(target.id) ? 0 : radius,
+        radius: isCluster(target.id) || isDistantObject(target.id) ? 0 : radius,
         isVisible: true,
       };
       const { disc, look, color, isDrawnElsewhere } = target;
@@ -179,8 +175,11 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
     { target: { id, hostId = MILKY_WAY_ID, galactic }, label }: SceneTarget,
     { camera, cameraDistance, focusId, insideTargetId }: LevelFrame,
   ): boolean {
-    if (insideTargetId !== null) return insideTargetId !== id && (isCluster(id) || hostId !== insideTargetId);
+    if (insideTargetId === BACKGROUND_ID) return false;
+    if (insideTargetId !== null) return insideTargetId !== id && (isCluster(id) || isDistantObject(id) || hostId !== insideTargetId);
     if (id === MILKY_WAY_ID || id === focusId) return true;
+    if (id === BACKGROUND_ID) return cameraDistance > BACKGROUND_SHOWN_DISTANCES[0];
+    if (isDistantObject(id) && cameraDistance < lightYears(galactic[2]) * MIN_DISTANT_LABEL_SHARE) return false;
     if (isCluster(id) && cameraDistance < lightYears(galactic[2]) * MIN_CLUSTER_LABEL_SHARE) return false;
     const hostPosition = findTarget(hostId).label.position;
     const viewHeight = 2 * hostPosition.distanceTo(camera.position) * Math.tan((camera.fov / 2) * DEG_TO_RAD);
@@ -196,7 +195,7 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
     homeTargetId: MILKY_WAY_ID,
     regions: COSMOS_REGIONS,
     homeRegionId: LOCAL_GROUP_REGION.id,
-    maxDistance: 16e6,
+    maxDistance: 200e6,
     labels: [...[...sceneTargets.values()].map(({ label }) => label), ...distanceRings.labels],
 
     updatePositions(timeMs) {
@@ -233,7 +232,9 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
       const { origin, cameraDistance, deltaSeconds, focusId, isTargetFocused, insideTargetId } = frame;
       // shared with other levels, so it is taken back each time
       if (milkyWay.scene.parent !== milkyWayFrame) milkyWayFrame.add(milkyWay.scene);
-      milkyWayFrame.visible = cameraDistance < MAX_MILKY_WAY_DISTANCE;
+      // it is drawn in front of everything else when seen from its middle
+      const isInsideBackground = insideTargetId === BACKGROUND_ID;
+      milkyWayFrame.visible = !isInsideBackground && cameraDistance < MAX_MILKY_WAY_DISTANCE;
       milkyWay.updateObjects({ ...frame, insideTargetId: insideTargetId === MILKY_WAY_ID ? SUN_ID : null });
 
       const center = origin.clone().negate();
@@ -241,19 +242,36 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
         group.position.copy(center);
         group.scale.y = 1 - flatness;
       }
-      satellites.visible = others.visible = cameraDistance < MAX_DWARFS_DISTANCE;
+      satellites.visible = others.visible = !isInsideBackground && cameraDistance < MAX_DWARFS_DISTANCE;
       satellites.quaternion.copy(milkyWay.galacticFrame());
       milkyWayGlow.setPosition(center);
       milkyWayGlow.setVisibility(MathUtils.smoothstep(cameraDistance, GLOW_HIDDEN_DISTANCE, GLOW_SHOWN_DISTANCE));
       distanceRings.update(center, cameraDistance);
-      if (cameraDistance < WEB_LOAD_DISTANCE && webLoading === 'failed') webLoading = 'none';
-      if (cameraDistance > WEB_LOAD_DISTANCE && webLoading === 'none') void loadCosmicWeb();
       const webAmount = MathUtils.smoothstep(cameraDistance, ...WEB_SHOWN_DISTANCES);
-      const wantedWebShare = cameraDistance < WEB_LOAD_DISTANCE ? 0 : mix(MIN_WEB_VISIBILITY, 1, webAmount);
-      if (webs.length) webShare = MathUtils.damp(webShare, wantedWebShare, WEB_FADE_RATE, deltaSeconds);
-      for (const web of webs) web.setVisibility(webShare < MIN_SHOWN_WEB_SHARE ? 0 : webShare);
+      const universeAmount = MathUtils.smoothstep(cameraDistance, ...UNIVERSE_DISTANCES);
+      const isBackgroundSelected = isTargetFocused && focusId === BACKGROUND_ID;
+      cosmicWeb.update(
+        cameraDistance,
+        mix(MIN_WEB_VISIBILITY, 1, webAmount) * mix(1, WEB_SHARE_IN_UNIVERSE, universeAmount),
+        deltaSeconds,
+      );
+      quasars.update(
+        cameraDistance,
+        MathUtils.smoothstep(cameraDistance, ...QUASARS_SHOWN_DISTANCES) *
+          (isBackgroundSelected ? QUASARS_SHARE_BEFORE_BACKGROUND : 1),
+        deltaSeconds,
+      );
+      backgroundRadiation.update(
+        center,
+        isInsideBackground
+          ? BACKGROUND_BRIGHTNESS.inside
+          : MathUtils.smoothstep(cameraDistance, ...BACKGROUND_SHOWN_DISTANCES) *
+              (isBackgroundSelected ? BACKGROUND_BRIGHTNESS.selected : BACKGROUND_BRIGHTNESS.behindOthers),
+        isInsideBackground,
+        deltaSeconds,
+      );
       nearbyGalaxies.setVisibility(
-        mix(1, NEARBY_SHARE_IN_WEB, webAmount) *
+        (isInsideBackground ? 0 : mix(1, NEARBY_SHARE_IN_WEB, webAmount) * (1 - universeAmount)) *
         // seen from further away, their light must not add up to a white spot
         MathUtils.lerp(1, MIN_FAR_BRIGHTNESS, MathUtils.smoothstep(cameraDistance, ...FAR_DISTANCES)) *
         (insideTargetId === null
@@ -263,12 +281,13 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
 
       for (const { target, label, mesh, spiral } of sceneTargets.values()) {
         label.position.copy(target.id === MILKY_WAY_ID ? center : anchorOf(target.id).sub(origin));
-        const visibility = insideTargetId === target.id ? 0 : 1;
+        const visibility = insideTargetId === target.id || isInsideBackground ? 0 : 1;
         mesh?.setPosition(label.position);
         mesh?.setVisibility(visibility);
         spiral?.update(label.position, discRotation);
         spiral?.setVisibility(visibility);
       }
+      findTarget(BACKGROUND_ID).label.position.addScaledVector(BACKGROUND_LABEL_DIRECTION, lightYears(BACKGROUND_RADIUS));
       for (const sceneTarget of sceneTargets.values()) sceneTarget.label.isVisible = isLabelShown(sceneTarget, frame);
 
       const isLaniakeaSelected = isTargetFocused && focusId === LANIAKEA_ID;
@@ -276,6 +295,7 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
       share.value = MathUtils.damp(
         share.value,
         MathUtils.smoothstep(cameraDistance, ...LANIAKEA_SHOWN_DISTANCES) *
+          (1 - universeAmount) *
           (isLaniakeaSelected ? 1 : LANIAKEA_BACKGROUND_SHARE),
         LANIAKEA_FADE_RATE,
         deltaSeconds,
@@ -283,7 +303,10 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
       laniakea.update(findTarget(LANIAKEA_ID).label.position);
     },
 
-    moodOf: (_, regionId) => (regionId === LOCAL_GROUP_REGION.id ? LOCAL_GROUP_MOOD : SUPERCLUSTER_MOOD),
+    moodOf(_, regionId) {
+      if (regionId === LOCAL_GROUP_REGION.id) return LOCAL_GROUP_MOOD;
+      return regionId === OBSERVABLE_UNIVERSE_REGION.id ? UNIVERSE_MOOD : SUPERCLUSTER_MOOD;
+    },
     factsOf(id) {
       const { target } = findTarget(id);
       const distance = target.distanceText ?? `rund ${formatNumber(target.galactic[2])} Lichtjahre`;

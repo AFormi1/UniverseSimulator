@@ -1,4 +1,4 @@
-import type { Level, Region, RegionLink, Timeline } from '../engine/level';
+import type { Level, RegionLink, Timeline } from '../engine/level';
 import { prefersReducedMotion } from '../engine/motion';
 import type { AppState } from '../engine/state';
 import { markPressed, onButtonPick, onClick, query } from './dom';
@@ -34,8 +34,8 @@ function describeRate({ rates }: Timeline, rateIndex: number): string {
 
 export function createDock(options: DockOptions): Dock {
   const chips = query('#chips');
-  let regions: readonly Region[] = [];
-  let timeline: Timeline;
+  let level: Level;
+  let chipsRegionId: string | null = null;
   onButtonPick('#chips', (id) => options.selectTarget(id));
   onClick('#all', () => options.showAll());
   const regionMenu = createRegionMenu({
@@ -52,6 +52,18 @@ export function createDock(options: DockOptions): Dock {
   onClick('#faster', () => options.changeRate(1));
   onClick('#date', () => options.openTimeDialog());
 
+  // only what belongs to the shown region
+  function showChips(regionId: string): void {
+    if (regionId === chipsRegionId) return;
+    chipsRegionId = regionId;
+    scrolledToChip = undefined;
+    chips.innerHTML = level.targets
+      .filter((target) => (target.regionId ?? level.homeRegionId) === regionId)
+      .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
+      .join('');
+    chips.scrollLeft = 0;
+  }
+
   let scrolledToChip: string | undefined;
   const scrollToPressedChip = (): void => {
     const chip = document.querySelector<HTMLButtonElement>('#chips [aria-pressed=true]');
@@ -65,30 +77,29 @@ export function createDock(options: DockOptions): Dock {
   };
 
   return {
-    showLevel(level) {
-      regions = level.regions;
-      chips.innerHTML = level.targets
-        .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
-        .join('');
-      timeline = level.timeline;
+    showLevel(newLevel) {
+      level = newLevel;
+      chipsRegionId = null;
+      const { timeline } = level;
       rateSlider.min = String(1 - timeline.rates.length);
       rateSlider.max = String(timeline.rates.length - 1);
       // real time only makes sense where something moves within minutes
       query('#now').hidden = !timeline.hasCalendar;
     },
     refresh(state, isAtTarget) {
+      showChips(state.regionId);
       markPressed('#chips', state.isTargetFocused ? state.focusId : '');
       const isEverythingShown = !state.isTargetFocused && state.regionId === options.outermostRegionId;
       query('#all').setAttribute('aria-pressed', String(isEverythingShown));
-      const regionName = regions.find(({ id }) => id === state.regionId)?.name ?? '';
+      const regionName = level.regions.find(({ id }) => id === state.regionId)?.name ?? '';
       regionMenu.refresh(state.regionId, regionName, isAtTarget ? state.focusId : null);
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);
       rateSlider.value = String(state.rateIndex);
-      query('#spd label').textContent = describeRate(timeline, state.rateIndex);
+      query('#spd label').textContent = describeRate(level.timeline, state.rateIndex);
       scrollToPressedChip();
     },
     showTime(timeMs) {
-      const { title, detail } = timeline.describe(timeMs);
+      const { title, detail } = level.timeline.describe(timeMs);
       query('#date b').textContent = title;
       query('#date span').textContent = detail;
     },

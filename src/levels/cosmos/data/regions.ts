@@ -65,9 +65,26 @@ export const COSMIC_WEB_REGION: Region = {
     'Blau bis gelb: gemessene Galaxien (Sloan Digital Sky Survey), eine gleichmäßige Auswahl aus rund 690 000. Violett: erfunden. SDSS hat nur rund ein Fünftel des Himmels so genau vermessen, der Rest ist mit gedrehten Kopien der echten Daten gefüllt. Entfernungen aus der Rotverschiebung, die Tiefe der Haufen ist geschätzt.',
 };
 
+export const OBSERVABLE_UNIVERSE_REGION: Region = {
+  id: 'observable-universe',
+  name: REGION_NAMES.observableUniverse,
+  radius: 46e6,
+  description:
+    'Alles, was wir überhaupt sehen können. Von weiter draußen hatte das Licht seit dem Urknall noch keine Zeit, uns zu erreichen. Wir sitzen nur in der Mitte, weil wir von hier aus schauen.',
+  facts: [
+    { label: 'Durchmesser heute', value: 'rund 93 Mrd. Lichtjahre' },
+    { label: 'Alter', value: '13,8 Mrd. Jahre' },
+    { label: 'Quasare im Bild', value: 'rund 220 000' },
+    { label: 'Davon gemessen', value: 'rund 110 000' },
+  ],
+  note:
+    'Blau bis orange: gemessene Quasare (Sloan Digital Sky Survey), eine Auswahl aus rund 740 000. Je oranger, desto länger war ihr Licht unterwegs. Violett: erfunden, gedrehte Kopien für den nicht vermessenen Himmel. Außen: Karte der Hintergrundstrahlung (ESA/Planck). Die Lücke dazwischen ist echt, dort sind kaum Objekte bekannt. Die Entfernungen gelten für heute, das Licht selbst war höchstens 13,8 Mrd. Jahre unterwegs.',
+};
+
 export const COSMOS_REGIONS: readonly Region[] = [
   LOCAL_GROUP_REGION,
   VIRGO_SUPERCLUSTER_REGION,
   NEARBY_UNIVERSE_REGION,
   COSMIC_WEB_REGION,
+  OBSERVABLE_UNIVERSE_REGION,
 ];

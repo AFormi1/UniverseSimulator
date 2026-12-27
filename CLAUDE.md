@@ -1,6 +1,6 @@
 # Universe Simulator
 
-Weltraumsimulator für den Browser. Heute: das Sonnensystem, Alpha Centauri, eine erste Version der Milchstraße, die Lokale Gruppe mit Andromeda das nahe Universum mit Laniakea und das kosmische Netz. Ziel: von Planeten-Details über die Milchstraße bis zu den größten bekannten Strukturen.
+Weltraumsimulator für den Browser. Heute: das Sonnensystem, Alpha Centauri, eine erste Version der Milchstraße, die Lokale Gruppe mit Andromeda das nahe Universum mit Laniakea, das kosmische Netz und das beobachtbare Universum. Ziel: von Planeten-Details bis zum Rand dessen, was man sehen kann.
 
 ## Anforderungen
 
@@ -33,6 +33,7 @@ Kommen Daten, Bilder, Musik, Schriften oder Programme anderer dazu, gehört die 
 | `node scripts/prepare-galaxy-data.mjs` | Stern- und Haufenkataloge neu laden und aufbereiten, nur bei Bedarf |
 | `node scripts/prepare-cosmos-data.mjs` | dasselbe für die Galaxienkataloge, Rechenweg in `nearby-universe.mjs` |
 | `node scripts/prepare-cosmic-web.mjs` | dasselbe für das kosmische Netz (SDSS, rund 690 000 Galaxien) |
+| `node scripts/prepare-quasars.mjs` | dasselbe für die Quasare. Gemeinsames beider SDSS-Skripte in `sdss.mjs` |
 
 Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per Doppelklick auf `index.html` geht nicht.
 
@@ -48,7 +49,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | `src/credits.ts` | Inhalt der Seite „Quellen & Lizenzen“ |
 | `src/levels/shared/` | was mehrere Ebenen brauchen: Sternkatalog, Namen und Fakten der Bereiche |
 | `src/levels/milky-way/` | die Milchstraße: Kataloge, Arme, Ziele, sichtbare Objekte, Shader |
-| `src/levels/cosmos/` | alles außerhalb der Milchstraße bis rund 3 Mrd. Lichtjahre; die Milchstraße in der Mitte zeichnet deren eigene Ebene |
+| `src/levels/cosmos/` | alles außerhalb der Milchstraße bis zur Hintergrundstrahlung; die Milchstraße in der Mitte zeichnet deren eigene Ebene |
 | `src/levels/alpha-centauri/` | Alpha Centauri mit Proxima, gezeichnet in die Szene der Milchstraße |
 | `src/levels/solar-system/` | das Sonnensystem: Daten, Bahnen, Maßstab, sichtbare Objekte, Shader |
 | `sonnensystem/` | erste Version als eine Datei, nur Referenz, nicht bearbeiten |
@@ -78,7 +79,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 ### Fließender Zoom
 
-- **Größe der Ansicht in Lichtjahren** ist das gemeinsame Maß (`lightYearsAt`/`radiusAt` je Ebene). `PASSAGES` sagt, ab wann welche Ebene dran ist und was danach in der Mitte steht. Reihenfolge nach außen: Sonnensystem, Milchstraße rund um die Sonne, `cosmos` (Lokale Gruppe bis Kosmisches Netz).
+- **Größe der Ansicht in Lichtjahren** ist das gemeinsame Maß (`lightYearsAt`/`radiusAt` je Ebene). `PASSAGES` sagt, ab wann welche Ebene dran ist und was danach in der Mitte steht. Reihenfolge nach außen: Sonnensystem, Milchstraße rund um die Sonne, `cosmos` (Lokale Gruppe bis Beobachtbares Universum).
 - **Der Himmel springt nicht:** `galacticFrame` rechnet die Blickrichtung um, `CameraRig.takeOver` übernimmt sie samt Schräglage und richtet die Kamera erst beim Weiterzoomen auf. Das alte Bild verblasst darüber (`ui/dissolve.ts`).
 - **Schnelles Zoomen** wird an der Schwelle festgehalten (`findEntrance`, `pendingPassage`), sonst würde die Milchstraße übersprungen.
 - Kein Wechsel beim Blick von innen, während eines Flugs und bei echten Abständen.
@@ -103,7 +104,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 ### Nahes Universum
 
-- **Bereiche in `cosmos`:** Lokale Gruppe, Virgo-Superhaufen, Nahes Universum, Kosmisches Netz. Was wann zu sehen ist, regeln die Entfernungen oben in `cosmos/index.ts`.
+- **Bereiche in `cosmos`:** Lokale Gruppe, Virgo-Superhaufen, Nahes Universum, Kosmisches Netz, Beobachtbares Universum. Was wann zu sehen ist, regeln die Entfernungen oben in `cosmos/index.ts`.
 - **`nearby-galaxies.bin`** hat 43 000 Galaxien als Int16 in Schritten von 40 000 Lichtjahren (`CATALOG_STEP`), dazu Helligkeit und Dichte. Aufbau im Skript bei `encodeGalaxies`, immer mit `objects/nearby-galaxies.ts` gemeinsam ändern.
 - **Haufen:** Aus der Rotverschiebung allein würden sie zu langen Fingern Richtung Erde. Darum teilen sich die Galaxien einer Gruppe eine Entfernung (`nearby-universe.mjs`).
 - **Benannte Haufen** (`data/clusters.ts`) sind nur Namen über den Punkten. Das Skript gibt zur Kontrolle aus, wo sie in den Daten liegen.
@@ -116,10 +117,17 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Geladen** wird das Netz erst beim Hinauszoomen (`WEB_LOAD_DISTANCE`), niemand wartet darauf.
 - **Orte von Wänden und Leeren** sind an der Dichte in den Daten geprüft.
 
+### Beobachtbares Universum
+
+- **`quasars.bin`** gemessen, **`quasars-filling.bin`** erfunden, wie beim kosmischen Netz. Nur Int16-Orte in Schritten von 1,5 Mio. Lichtjahren, immer mit `objects/quasars.ts` gemeinsam ändern.
+- **Entfernungen** gelten für heute (mitbewegt, Planck 2018). Die einfache Formel der näheren Galaxien reicht so weit draußen nicht.
+- **Hintergrundstrahlung** (`objects/background-radiation.ts`): Kugel mit der Planck-Karte, nur auf der abgewandten Seite, sonst würde sie alles verdecken. Als Ziel `BACKGROUND_ID` gewählt wird sie heller, „Von hier aus umsehen“ zeigt sie allein von innen.
+- **Große Punktmengen** laufen über `objects/catalog-layer.ts`: laden erst ab einer Kameraentfernung und blenden ein.
+
 ### Suche
 
 - **Findet alles** aus dem Menü und alle Ziele aller Ebenen, ohne die Ebenen zu laden: `loadSearchEntries` in `registry.ts` liest nur deren Listen. Neue Ziele in einer bestehenden Liste sind von selbst dabei, eine neue Ebene muss dort eingetragen werden.
-- **`regionId` am Ziel** sagt, welcher Bereich im Menü steht, wenn der Abstand allein den falschen ergäbe.
+- **`regionId` am Ziel** sagt, welcher Bereich im Menü steht, wenn der Abstand allein den falschen ergäbe. Danach richtet sich auch die Objektleiste: Sie zeigt nur, was zum gewählten Bereich gehört.
 
 ## Typische Änderungen
 
@@ -166,6 +174,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Alle Nennungen** stehen in „Quellen & Lizenzen“ (Knopf „i“ oben). Die Sternhaufen beruhen auf Gaia-Daten der ESA (CC BY-NC 3.0 IGO): Die Seite darf damit nicht kommerziell sein, auch keine Werbung zeigen. Dasselbe gilt vorsichtshalber für Cosmicflows-4 (Artikel CC BY 4.0, VizieR nennt für die Tabellen CC BY-NC).
 - Nahes Universum: Entfernungen auf etwa 5 bis 15 % genau. Hinter dem Band der Milchstraße fehlen Galaxien, weit draußen sind nur die hellsten erfasst. Die Linien von Laniakea sind eine einfache eigene Rechnung und enden meist beim Centaurus-Haufen.
 - Kosmisches Netz: Nur rund ein Fünftel des Himmels ist gemessen (SDSS, Rotverschiebung bis 0,25), der Rest ist erfunden. Gezeigt wird eine gleichmäßige Auswahl.
+- Beobachtbares Universum: Nur rund ein Viertel des Himmels ist nach Quasaren abgesucht, der Rest ist erfunden. Wie viele in welcher Entfernung zu sehen sind, hängt auch davon ab, wonach SDSS gesucht hat.
 - „Mein Himmel“ rechnet vom Erdmittelpunkt aus: Der Mond kann bis etwa 1° abweichen, die Lichtbrechung der Luft fehlt.
 - Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
@@ -188,9 +197,7 @@ SIM.jumpTo(Date.parse('1986-02-09'), 'Halley')
 
 Gewünscht:
 
-1. Weiter nach außen zoomen, als weitere Bereiche in `cosmos`. Lokale Gruppe, Superhaufen und Kosmisches Netz sind fertig, es folgt:
-   - **Beobachtbares Universum:** Quasare aus SDSS, Hintergrundstrahlung von Planck (ESA, CC BY-SA 3.0 IGO).
-2. Details zu Planeten (Umsetzung frei wählbar).
+1. Details zu Planeten (Umsetzung frei wählbar).
 
 Ideen, nicht entschieden:
 
@@ -198,4 +205,8 @@ Ideen, nicht entschieden:
   - Werte: Tageslänge, Tempo am Äquator, Umlaufzeit, Tempo mit Vergleich (km/h, Gewehrkugel, ISS).
   - Kurze Antworten auf „Warum?“: Warum dreht sich Jupiter so schnell und ist abgeplattet? Warum hat Barnards Galaxie keine Spiralarme? Wie entstehen Spiralarme (Stau statt fester Arme)?
   - Drehrichtung bei Sonnensystem und Milchstraße: von Norden gesehen gegen den bzw. im Uhrzeigersinn, von unten umgekehrt. Beide Ebenen sind um etwa 60° gekippt, der Drall des Sonnensystems stammt aus seiner eigenen Gaswolke.
+  - Größenvergleiche beim beobachtbaren Universum (gerechnet mit 93 Mrd. Lichtjahren Durchmesser, Milchstraße 100 000):
+    - **Verdoppeln (Favorit, gut sichtbar zeigen):** „Von der Erde aus muss man die Größe nur etwa 66-mal verdoppeln, dann ist man am Rand. Deshalb schafft man die ganze Strecke mit dem Mausrad.“ Am Smartphone „mit zwei Fingern“.
+    - Erde als Sandkorn (1 mm): Das beobachtbare Universum wäre immer noch gut 7 Lichtjahre breit, weiter als der echte Weg zu Alpha Centauri.
+    - Milchstraße als Sandkorn: Es wäre knapp 1 km breit, mit Hunderten Milliarden weiteren, meist kleineren Galaxien darin. Die Erde wäre in diesem Sandkorn viel kleiner als ein Atom.
 - Raumsonden auf ihren Routen, geführte Touren, „Was wäre, wenn“ mit Schwerkraft-Simulation.

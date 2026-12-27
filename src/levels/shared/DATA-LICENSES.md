@@ -1,7 +1,7 @@
 # Licences of the data files
 
 The program code is not covered by these terms, only the files listed here. All of them are extracts written by
-`scripts/prepare-galaxy-data.mjs`, `scripts/prepare-cosmos-data.mjs` and `scripts/prepare-cosmic-web.mjs`: rows were
+`scripts/prepare-galaxy-data.mjs`, `scripts/prepare-cosmos-data.mjs`, `scripts/prepare-cosmic-web.mjs` and `scripts/prepare-quasars.mjs`: rows were
 selected, distances turned into positions in light-years and rounded.
 
 | File | Source | Terms |
@@ -15,3 +15,6 @@ selected, distances turned into positions in light-years and rounded.
 | the same files | Distances: [Cosmicflows-4](https://doi.org/10.3847/1538-4357/ac94d8), Tully et al. 2023, tables via VizieR | Article: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). VizieR names CC BY-NC for tables of AAS journals, **so no commercial use** |
 | `cosmos/data/cosmic-web.bin` | [Sloan Digital Sky Survey](https://www.sdss.org), DR18, galaxies of the Legacy survey | [Public domain](https://www.sdss.org/collaboration/), acknowledged as asked for |
 | `cosmos/data/cosmic-web-filling.bin` | Turned copies of the same galaxies where SDSS did not measure, **not real places** | As above |
+| `cosmos/data/quasars.bin` | [Sloan Digital Sky Survey](https://www.sdss.org), DR18, quasars | [Public domain](https://www.sdss.org/collaboration/), acknowledged as asked for |
+| `cosmos/data/quasars-filling.bin` | Turned copies of the same quasars where SDSS did not measure, **not real places** | As above |
+| `cosmos/textures/planck-cmb.jpg` | [Planck CMB](https://www.esa.int/ESA_Multimedia/Images/2013/03/Planck_CMB), ESA and the Planck Collaboration, compressed further | This version is licensed under [CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/), like the original |

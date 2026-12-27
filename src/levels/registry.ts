@@ -16,7 +16,7 @@ const LEVEL_LOADERS: Record<string, () => Promise<Level>> = {
   },
 };
 
-export const OUTERMOST_REGION_ID = 'cosmic-web';
+export const OUTERMOST_REGION_ID = 'observable-universe';
 
 // from small to large, the menu numbers them
 export const REGION_LINKS: readonly RegionLink[] = [
@@ -27,7 +27,8 @@ export const REGION_LINKS: readonly RegionLink[] = [
   { id: 'virgo-supercluster', name: REGION_NAMES.virgoSupercluster, levelId: 'cosmos' },
   { id: 'laniakea', name: 'Laniakea', levelId: 'cosmos', targetId: 'Laniakea' },
   { id: 'nearby-universe', name: REGION_NAMES.nearbyUniverse, levelId: 'cosmos' },
-  { id: OUTERMOST_REGION_ID, name: REGION_NAMES.cosmicWeb, levelId: 'cosmos' },
+  { id: 'cosmic-web', name: REGION_NAMES.cosmicWeb, levelId: 'cosmos' },
+  { id: OUTERMOST_REGION_ID, name: REGION_NAMES.observableUniverse, levelId: 'cosmos' },
 ];
 
 // Everything that can be opened, from near to far. The levels themselves are not needed for that, only their lists.
