@@ -8,6 +8,7 @@ import {
   type Scene,
   type ShaderMaterialParameters,
 } from 'three';
+import { PROJECTION_GLSL } from './projection';
 import { sharedUniforms } from './shared-uniforms';
 
 export const GLOW_OPTIONS: ShaderMaterialParameters = {
@@ -22,7 +23,12 @@ export const createMaterial = (
   uniforms: Record<string, IUniform> = {},
   options: ShaderMaterialParameters = {},
 ): ShaderMaterial =>
-  new ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...sharedUniforms, ...uniforms }, ...options });
+  new ShaderMaterial({
+    vertexShader: PROJECTION_GLSL + vertexShader,
+    fragmentShader,
+    uniforms: { ...sharedUniforms, ...uniforms },
+    ...options,
+  });
 
 export function addObject<O extends Object3D>(scene: Scene, object: O): O {
   // positions are computed in the shaders or relative to the camera target

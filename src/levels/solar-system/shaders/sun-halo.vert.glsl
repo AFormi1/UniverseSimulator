@@ -3,7 +3,7 @@ uniform float r;
 
 void main() {
   u = position.xy;
-  vec4 p = viewMatrix * vec4(modelMatrix[3].xyz, 1.);
-  p.xy += position.xy * r;
-  gl_Position = projectionMatrix * p;
+  gl_Position = project(viewMatrix * vec4(modelMatrix[3].xyz, 1.));
+  // added on the screen, so the halo stays round everywhere
+  gl_Position.xy += position.xy * r * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
 }

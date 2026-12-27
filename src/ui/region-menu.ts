@@ -1,8 +1,8 @@
-import type { Region } from '../engine/level';
+import type { RegionLink } from '../engine/level';
 import { onButtonPick, onClick, query } from './dom';
 
 interface RegionMenuOptions {
-  regions: readonly Region[];
+  regionLinks: readonly RegionLink[];
   selectRegion(regionId: string): void;
 }
 
@@ -10,7 +10,7 @@ interface RegionMenuOptions {
 export function createRegionMenu(options: RegionMenuOptions): { refresh(regionId: string): void } {
   const toggle = query('#region-toggle');
   const menu = query('#region-menu');
-  menu.innerHTML = options.regions
+  menu.innerHTML = options.regionLinks
     .map((region) => `<button role="menuitemradio" data-v="${region.id}">${region.name}</button>`)
     .join('');
 

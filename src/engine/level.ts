@@ -1,4 +1,5 @@
 import type { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
+import type { Place } from './place';
 
 export interface FocusTarget {
   readonly id: string;
@@ -43,11 +44,27 @@ export interface Region {
   // in scene units at the default scale
   readonly radius: number;
   readonly facts: readonly Fact[];
+  // small print: what is measured, what is made up and where it comes from
+  readonly note?: string;
+}
+
+// a region in the menu, which spans all levels
+export interface RegionLink {
+  readonly id: string;
+  readonly name: string;
+  readonly levelId: string;
 }
 
 export interface TimeRange {
   readonly minMs: number;
   readonly maxMs: number;
+}
+
+export interface Timeline {
+  readonly range: TimeRange;
+  readonly moments: readonly Moment[];
+  readonly note: string;
+  findUpcomingMoments(timeMs: number): Moment[];
 }
 
 export interface Pose {
@@ -81,6 +98,9 @@ export interface LevelFrame {
   readonly isTargetFocused: boolean;
   // the camera is in the middle of this body, which is not drawn then
   readonly insideTargetId: string | null;
+  // see Level.horizonOf, null while the horizon is not shown
+  readonly horizon: Quaternion | null;
+  readonly isSkyMapShown: boolean;
   readonly origin: Vector3;
   readonly camera: PerspectiveCamera;
   readonly cameraDistance: number;
@@ -89,28 +109,28 @@ export interface LevelFrame {
 export type Transition = (progress: number) => void;
 
 export interface Level {
+  readonly id: string;
   readonly viewLabel: string;
   readonly scene: Scene;
   readonly targets: readonly FocusTarget[];
   readonly homeTargetId: string;
-  // in the order of the menu
   readonly regions: readonly Region[];
   readonly homeRegionId: string;
   readonly maxDistance: number;
   // scales that can be switched on instead of the default one
   readonly scaleModes: readonly string[];
-  readonly timeRange: TimeRange;
-  readonly moments: readonly Moment[];
-  readonly timeNote: string;
+  // null for a level that looks the same at any time
+  readonly timeline: Timeline | null;
   readonly labels: readonly LevelLabel[];
 
-  findUpcomingMoments(timeMs: number): Moment[];
   updatePositions(timeMs: number): void;
   // the point the camera follows, it may depend on how close the camera is
   anchorOf(targetId: string, cameraDistance: number): Vector3;
   radiusOf(targetId: string): number;
   // null when the rotation is not known
   rotationOf(targetId: string): Quaternion | null;
+  // turns directions at the place, with x to the east and y up, into the scene; null where there is no such view
+  horizonOf(targetId: string, place: Place, timeMs: number): Quaternion | null;
   closeUpPose(targetId: string, view: { azimuth: number; isNarrow: boolean }): Pose;
   createScaleTransition(mode: number): Transition;
   createFlattenTransition(isFlat: boolean): Transition;

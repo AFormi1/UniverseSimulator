@@ -1,6 +1,6 @@
 # Universe Simulator
 
-Weltraumsimulator für den Browser. Heute: das Sonnensystem. Ziel: von Planeten-Details über die Milchstraße bis zu den größten bekannten Strukturen.
+Weltraumsimulator für den Browser. Heute: das Sonnensystem und eine erste Version der Milchstraße. Ziel: von Planeten-Details über die Milchstraße bis zu den größten bekannten Strukturen.
 
 ## Anforderungen
 
@@ -20,6 +20,7 @@ Weltraumsimulator für den Browser. Heute: das Sonnensystem. Ziel: von Planeten-
 | `npm run dev` | Entwickeln, http://localhost:5173 |
 | `npm run build` | Typprüfung und fertige Seite in `dist/`, läuft in jedem Ordner eines Webservers |
 | `npm run preview` | `dist/` ansehen, http://localhost:4173 |
+| `node scripts/prepare-galaxy-data.mjs` | Stern- und Haufenkataloge neu laden und aufbereiten, nur bei Bedarf |
 
 Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per Doppelklick auf `index.html` geht nicht.
 
@@ -27,11 +28,13 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 | Ort | Inhalt |
 |---|---|
-| `src/main.ts` | Start, lädt die innerste Ebene |
+| `src/main.ts` | Start, lädt das Sonnensystem |
 | `src/app.ts` | verbindet Engine, Ebene und Oberfläche; Bildschleife |
 | `src/engine/` | Kamera, Zeit, Eingabe, Beschriftungen, Musik, Schnittstelle `level.ts` |
 | `src/ui/` | Leisten, Bereichsmenü, Infokarte, Zeitreise-Dialog, CSS |
-| `src/levels/registry.ts` | Liste der Ebenen von innen nach außen |
+| `src/levels/registry.ts` | Liste der Ebenen und Einträge des Bereichsmenüs |
+| `src/levels/shared/` | was mehrere Ebenen brauchen: Sternkatalog, Namen und Fakten der Bereiche |
+| `src/levels/milky-way/` | die Milchstraße: Kataloge, Arme, Ziele, sichtbare Objekte, Shader |
 | `src/levels/solar-system/` | das Sonnensystem: Daten, Bahnen, Maßstab, sichtbare Objekte, Shader |
 | `sonnensystem/` | erste Version als eine Datei, nur Referenz, nicht bearbeiten |
 
@@ -48,21 +51,33 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Details hängen am Zoom:** `isWorthShowing` zeigt Monde und Namen erst, wenn sie am Bildschirm weit genug auseinander liegen. Alle Monde haben dieselbe Zoomgrenze (`MAX_MOON_VIEW_DISTANCE`), egal was gewählt ist.
 - **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`.
 - **Blick von innen** (`insideTargetId`): Kamera im Mittelpunkt, Körper ausgeblendet, Zoom ändert das Sichtfeld. Nur mit echten Abständen (Maßstab 1 oder 2), weil sonst die Richtungen nicht stimmen. Ohne „Mitdrehen“ stehen die Sterne fest, mit dreht sich der Himmel, höchstens 1 Stunde pro Sekunde.
+- **Mein Himmel** (`lookMode` = `horizon`, nur Erde): Blick vom eigenen Ort mit Boden, Tageslicht und Himmelsrichtungen. Die Richtungen liefert `horizon-frame.ts` über Astronomy Engine. Sterne bleiben absichtlich auch am Tag sichtbar. Der Ort (`engine/place.ts`) wird aus der Zeitzone geschätzt oder vom Nutzer gesetzt und nur im Browser gespeichert.
 - **Orbits hängen am Zoom:** `orbitOpacity` blendet sie nah an einem Körper aus und wenn sie am Bildschirm winzig sind.
 - **Asteroidengürtel hängen am Zoom:** Von weitem sind nur die hellsten Punkte da, näher kommen schwache dazu. Ganz nah und ganz weit weg blendet der Shader `asteroid-belts.vert.glsl` alle aus.
 - **Oberflächenbilder** (`objects/surface-map.ts`) werden erst beim Heranzoomen geladen, bis dahin gilt das berechnete Muster im Shader.
+- **Kugeln bleiben rund:** Alles wird winkeltreu (stereografisch) projiziert, in Shadern mit `project()` statt `projectionMatrix *`, im Code mit `projectToClip()`. Beides steht in `engine/projection.ts`, immer gemeinsam ändern.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
 - **Achsen:** Ekliptik ist die x-z-Ebene, y zeigt nach oben.
 
+### Milchstraße
+
+- **Eigene Ebene mit echten Abständen:** 1 Einheit = 1000 Lichtjahre, Zentrum im Ursprung, Sonne auf der negativen x-Achse, y zum galaktischen Nordpol. Umrechnungen nur in `coordinates.ts`.
+- **Ebenenwechsel:** `openRegion` in `app.ts` blendet über, wenn der Bereich zu einer anderen Ebene gehört. Zoomen allein wechselt die Ebene nicht.
+- **Keine Zeit:** `timeline` ist `null`, dann fehlen Datum und Tempo in der Leiste.
+- **`galaxy-map.ts` ist die Quelle für das Aussehen:** Dichte alter Sterne, junger Sterne und Staub von oben, aus den Armen in `data/spiral-arms.ts`. Nebelschein, Sterne und rosa Wolken richten sich danach.
+- **Nebelschein** (`objects/haze.ts`) wird je Bildpunkt entlang des Blicks aufsummiert, in kleinerer Auflösung. Die Helligkeit regelt `updateObjects`, damit Zentrum und Kante nicht überstrahlen.
+- **Kataloge** liegen als JSON vor, Lichtjahre von der Sonne in galaktischen Achsen. Die Quellen stehen in der Infokarte der Milchstraße und müssen dort bleiben.
+
 ## Typische Änderungen
 
+- **Ziel in der Milchstraße:** Eintrag in `milky-way/data/landmarks.ts`, `look` bestimmt das Aussehen.
 - **Himmelskörper:** Eintrag in `data/bodies.ts`. `orbit.source` sagt, woher die Position kommt. Monde nach ihrem Planeten.
 - **Neue Art von Bahn (z. B. Saturnmonde):** neue `source` in `bodies.ts`, Rechnung in `ephemeris.ts`.
 - **Achsdrehung:** `rotation` in `bodies.ts`, Rechnung in `body-rotation.ts`.
 - **Bereich im Menü:** Eintrag in `data/regions.ts`, Musik dazu in `data/moods.ts`.
 - **Großer Moment:** Zeile in `data/moments.ts`. Leeres Ziel zeigt das ganze System.
 - **Neues sichtbares Ding:** Datei in `objects/`, in `index.ts` der Ebene anlegen und in `updateObjects` nachführen.
-- **Neue Ebene:** Ordner unter `levels/` mit einer Funktion, die ein `Level` liefert, plus Eintrag in `registry.ts`. **Der Wechsel zwischen Ebenen fehlt noch:** `startApp` bekommt genau eine Ebene. Er kommt mit der zweiten.
+- **Neue Ebene:** Ordner unter `levels/` mit einer Funktion, die ein `Level` liefert, plus Einträge in `registry.ts`.
 - **Farben der Oberfläche:** CSS-Variablen in `ui/styles.css`.
 
 ## Bedienung
@@ -75,6 +90,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | Infos anzeigen, Ansicht bleibt | Linksklick auf Körper oder Namen | Antippen |
 | Hinfliegen | Planetenliste oder „Hinfliegen“ in der Infokarte | ebenso |
 | Von einem Körper aus umsehen | „Von hier aus umsehen“ in der Infokarte, zurück mit „Verlassen“ oder `Esc` | ebenso |
+| Eigener Sternenhimmel | Erde → „Von hier aus umsehen“ → „Mein Himmel“, Koordinaten über „Ort“ | ebenso |
 | Play/Pause | Leertaste | Knopf |
 | Tempo | Pfeil links/rechts, Regler, `−` `+` | Regler, `−` `+` |
 | Zu heute | „Heute“ (Tempo bleibt), „Jetzt“ (in Echtzeit) | ebenso |
@@ -88,7 +104,10 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.
 - Musik entsteht live im Browser (`engine/music.ts`), ohne Dateien und Lizenzen. Sie ist von Anfang an ein, hörbar aber erst nach dem ersten Klick oder Tastendruck, weil Browser das verlangen.
 - Planetenbilder und Mond: Solar System Scope, CC BY 4.0, angepasst (4096 × 2048, Mond 3840 × 1920, Uranus und Neptun 2048 × 1024). Die Quelle muss genannt bleiben, sie steht im Zeitreise-Dialog.
-- Sterne, Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
+- Sterne am Himmel des Sonnensystems sind echt, bis 6,5 mag, aus `levels/shared/bright-stars.json` (HYG 4.4, CC BY-SA 4.0, Quelle muss genannt werden). Das Band der Milchstraße dahinter ist illustrativ.
+- Sternbilder: gekürzt aus d3-celestial (Olaf Frohn, BSD). Der Lizenztext in `public/licenses/` und die Nennung im Zeitreise-Dialog müssen bleiben.
+- „Mein Himmel“ rechnet vom Erdmittelpunkt aus: Der Mond kann bis etwa 1° abweichen, die Lichtbrechung der Luft fehlt.
+- Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
 ## Testen
 
@@ -96,7 +115,7 @@ In der Konsole steht `SIM` bereit:
 
 ```js
 SIM.goTo('Saturn', { card: true })
-SIM.showRegion('milky-way', { card: true })
+SIM.openRegion('milky-way')            // wechselt bei Bedarf die Ebene
 SIM.lookAroundFrom('Mars')              // Blick vom Mittelpunkt aus
 SIM.setScaleMode(2)                    // 0 Standard, 1 Abstände 1:1, 2 Alles 1:1
 SIM.setDimension(2)                    // 2 oder 3
@@ -109,7 +128,7 @@ SIM.jumpTo(Date.parse('1986-02-09'), 'Halley')
 
 Gewünscht:
 
-1. Inhalte für die Bereiche „Milchstraße“ und „Alles“ (bisher nur Entfernungsringe), Wechsel zwischen den Ebenen: Milchstraße, Lokale Gruppe, Superhaufen, kosmisches Netz mit den bekanntesten Megastrukturen.
+1. Nahtloser Zoom vom Sonnensystem in die Milchstraße. Inhalte für den Bereich „Alles“ (bisher nur Entfernungsringe): Lokale Gruppe, Superhaufen, kosmisches Netz mit den bekanntesten Megastrukturen.
 2. Details zu Planeten (Umsetzung frei wählbar).
 
-Ideen, nicht entschieden: Himmel über dem eigenen Ort mit echten Sternbildern, Raumsonden auf ihren Routen, geführte Touren, „Was wäre, wenn“ mit Schwerkraft-Simulation.
+Ideen, nicht entschieden: Raumsonden auf ihren Routen, geführte Touren, „Was wäre, wenn“ mit Schwerkraft-Simulation.

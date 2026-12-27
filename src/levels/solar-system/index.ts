@@ -10,12 +10,15 @@ import { moodFor } from './data/moods';
 import { HOME_REGION_ID, REGIONS } from './data/regions';
 import { DisplayScale } from './display-scale';
 import { createClosestApproachFinder, describeBody } from './facts';
+import { horizonFrame } from './horizon-frame';
 import { createAsteroidBelts } from './objects/asteroid-belts';
 import { createBodyMeshFactory, type BodyMesh } from './objects/body-mesh';
 import { createCometTail } from './objects/comet-tail';
 import { createDistanceRings, MAX_LABEL_DISTANCE } from './objects/distance-rings';
+import { createHorizon } from './objects/horizon';
 import { createOrbitLine, type OrbitLine } from './objects/orbit-line';
 import { createPlanetRing, type PlanetRing } from './objects/planet-ring';
+import { createSkyMap } from './objects/sky-map';
 import { createStarField } from './objects/star-field';
 import { createSurfaceMap, type SurfaceMap } from './objects/surface-map';
 import { createSunHalo } from './objects/sun-halo';
@@ -45,6 +48,9 @@ const MAX_CENTERED_OFFSET = 0.3;
 
 const viewHeightAt = (distance: number, frame: LevelFrame): number =>
   2 * distance * Math.tan((frame.camera.fov / 2) * DEG_TO_RAD);
+
+// the only body whose sky can be seen from a place on the ground
+const HORIZON_BODY_ID = 'Earth';
 
 const hasMoons = (planet: CelestialBody): boolean => BODIES.some((body) => body.parentId === planet.id);
 
@@ -103,6 +109,8 @@ export function createSolarSystem(): Level {
   );
   const updateSunHalo = createSunHalo(scene);
   createStarField(scene);
+  const skyMap = createSkyMap(scene);
+  const horizon = createHorizon(scene);
   const updateAsteroidBelts = createAsteroidBelts(scene, scale.uniforms);
   const updateCometTail = createCometTail(scene);
   const distanceRings = createDistanceRings(scene, scale);
@@ -217,6 +225,7 @@ export function createSolarSystem(): Level {
   }
 
   return {
+    id: 'solar-system',
     viewLabel: '3D-Ansicht des Sonnensystems',
     scene,
     targets: BODIES,
@@ -225,12 +234,14 @@ export function createSolarSystem(): Level {
     homeRegionId: HOME_REGION_ID,
     maxDistance: 1200,
     scaleModes: ['Abstände 1:1', 'Alles 1:1'],
-    timeRange: TIME_RANGE,
-    moments: HISTORIC_MOMENTS,
-    timeNote:
-      'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, Sterne und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ. Planetenbilder: Solar System Scope (solarsystemscope.com), CC BY 4.0, angepasst.',
-    labels: [...[...states.values()].map((state) => state.label), ...distanceRings.labels],
-    findUpcomingMoments,
+    timeline: {
+      range: TIME_RANGE,
+      moments: HISTORIC_MOMENTS,
+      note:
+        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ. Planetenbilder: Solar System Scope (solarsystemscope.com), CC BY 4.0, angepasst. Sterne: HYG 4.4 (astronexus.com), CC BY-SA 4.0, Auswahl. Sternbilder: d3-celestial von Olaf Frohn, BSD-Lizenz.',
+      findUpcomingMoments,
+    },
+    labels: [...[...states.values()].map((state) => state.label), ...distanceRings.labels, ...horizon.labels, ...skyMap.labels],
 
     updatePositions: (timeMs) => updateBodyPositions(states, timeMs, scale),
     anchorOf(id, cameraDistance) {
@@ -247,6 +258,7 @@ export function createSolarSystem(): Level {
       const { body, rotation } = findState(states, id);
       return body.rotation ? rotation : null;
     },
+    horizonOf: (id, place, timeMs) => (id === HORIZON_BODY_ID ? horizonFrame(place, timeMs) : null),
 
     closeUpPose(id, { azimuth, isNarrow }) {
       const { body, position } = findState(states, id);
@@ -280,8 +292,15 @@ export function createSolarSystem(): Level {
     },
 
     updateObjects(frame) {
-      updateAsteroidBelts(frame.timeMs);
-      for (const state of states.values()) updateBody(state, frame);
+      // the real belts are far too faint to be seen from the ground
+      updateAsteroidBelts(frame.timeMs, !frame.horizon);
+      const up = frame.horizon && new Vector3(0, 1, 0).applyQuaternion(frame.horizon);
+      for (const state of states.values()) {
+        updateBody(state, frame);
+        if (up && state.mesh.position.dot(up) < 0) state.label.isVisible = false;
+      }
+      horizon.update(frame.horizon, findState(states, SUN_ID).mesh.position.clone().normalize());
+      skyMap.update(frame.isSkyMapShown && frame.insideTargetId !== null, up);
 
       const sun = findState(states, SUN_ID);
       const sunDistance = sun.mesh.position.distanceTo(frame.camera.position);

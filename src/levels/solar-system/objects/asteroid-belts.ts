@@ -12,7 +12,7 @@ const FIRST_KUIPER_OBJECT = 9000;
 const GAPS = [2.5, 2.82, 2.95];
 
 // illustrative asteroid and Kuiper belts, returns the update for the current time
-export function createAsteroidBelts(scene: Scene, scaleUniforms: DisplayScale['uniforms']): (timeMs: number) => void {
+export function createAsteroidBelts(scene: Scene, scaleUniforms: DisplayScale['uniforms']): (timeMs: number, isShown: boolean) => void {
   const random = Math.random;
   const elements: number[] = [];
   const offsets: number[] = [];
@@ -28,9 +28,10 @@ export function createAsteroidBelts(scene: Scene, scaleUniforms: DisplayScale['u
   const day = { value: 0 };
   const geometry = createGeometry({ position: [elements, 3], o: [offsets, 4] });
   const material = createMaterial(SCALE_GLSL + vertexShader, fragmentShader, { ...scaleUniforms, day }, GLOW_OPTIONS);
-  addObject(scene, new Points(geometry, material));
+  const belts = addObject(scene, new Points(geometry, material));
 
-  return (timeMs) => {
+  return (timeMs, isShown) => {
+    belts.visible = isShown;
     day.value = (timeMs - Date.UTC(2000, 0, 1)) / DAY_MS;
   };
 }

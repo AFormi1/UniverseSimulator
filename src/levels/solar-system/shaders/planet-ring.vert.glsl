@@ -2,5 +2,5 @@ varying vec3 q;
 
 void main() {
   q = position;
-  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.);
+  gl_Position = project(viewMatrix * modelMatrix * vec4(position, 1.));
 }

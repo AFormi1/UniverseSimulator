@@ -16,7 +16,7 @@ const COS_OBLIQUITY = Math.cos(OBLIQUITY);
 const SIN_OBLIQUITY = Math.sin(OBLIQUITY);
 
 // equatorial to ecliptic coordinates, with y pointing up
-const toEcliptic = (v: { x: number; y: number; z: number }): Vector3 =>
+export const toEcliptic = (v: { x: number; y: number; z: number }): Vector3 =>
   new Vector3(v.x, -v.y * SIN_OBLIQUITY + v.z * COS_OBLIQUITY, -(v.y * COS_OBLIQUITY + v.z * SIN_OBLIQUITY));
 
 function keplerPosition(elements: KeplerElements, periodDays: number, timeMs: number): Vector3 {

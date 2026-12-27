@@ -1,5 +1,5 @@
 import { MAX_RATE_INDEX, RATES } from '../engine/clock';
-import type { FocusTarget, Region } from '../engine/level';
+import type { Level, RegionLink } from '../engine/level';
 import { prefersReducedMotion } from '../engine/motion';
 import type { AppState } from '../engine/state';
 import { markPressed, onButtonPick, onClick, query } from './dom';
@@ -7,9 +7,7 @@ import { formatDate, formatWeekdayTime } from './format';
 import { createRegionMenu } from './region-menu';
 
 interface DockOptions {
-  targets: readonly FocusTarget[];
-  regions: readonly Region[];
-  homeRegionId: string;
+  regionLinks: readonly RegionLink[];
   selectTarget(targetId: string): void;
   selectRegion(regionId: string): void;
   showAll(): void;
@@ -22,6 +20,7 @@ interface DockOptions {
 }
 
 export interface Dock {
+  showLevel(level: Level): void;
   refresh(state: AppState): void;
   showTime(timeMs: number): void;
 }
@@ -36,12 +35,13 @@ const rateDescription = (rateIndex: number): string =>
 
 export function createDock(options: DockOptions): Dock {
   const chips = query('#chips');
-  chips.innerHTML = options.targets
-    .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
-    .join('');
+  let homeRegionId = '';
   onButtonPick('#chips', (id) => options.selectTarget(id));
   onClick('#all', () => options.showAll());
-  const regionMenu = createRegionMenu({ regions: options.regions, selectRegion: (id) => options.selectRegion(id) });
+  const regionMenu = createRegionMenu({
+    regionLinks: options.regionLinks,
+    selectRegion: (id) => options.selectRegion(id),
+  });
 
   const rateSlider = query<HTMLInputElement>('#rate');
   rateSlider.min = String(-MAX_RATE_INDEX);
@@ -67,9 +67,16 @@ export function createDock(options: DockOptions): Dock {
   };
 
   return {
+    showLevel(level) {
+      homeRegionId = level.homeRegionId;
+      chips.innerHTML = level.targets
+        .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
+        .join('');
+      query('#ctl').hidden = !level.timeline;
+    },
     refresh(state) {
       markPressed('#chips', state.isTargetFocused ? state.focusId : '');
-      const isEverythingShown = !state.isTargetFocused && state.regionId === options.homeRegionId;
+      const isEverythingShown = !state.isTargetFocused && state.regionId === homeRegionId;
       query('#all').setAttribute('aria-pressed', String(isEverythingShown));
       regionMenu.refresh(state.regionId);
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);

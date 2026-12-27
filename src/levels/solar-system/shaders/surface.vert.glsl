@@ -7,5 +7,5 @@ void main() {
   n = normalize(mat3(modelMatrix) * normal);
   vec4 p = modelMatrix * vec4(position, 1.);
   w = normalize(cameraPosition - p.xyz);
-  gl_Position = projectionMatrix * viewMatrix * p;
+  gl_Position = project(viewMatrix * p);
 }

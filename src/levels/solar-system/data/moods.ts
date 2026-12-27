@@ -1,4 +1,5 @@
 import type { Mood } from '../../../engine/level';
+import { MILKY_WAY_MOOD } from '../../shared/moods';
 import type { CelestialBody, Surface } from './bodies';
 import { HOME_REGION_ID } from './regions';
 
@@ -8,12 +9,11 @@ const LYDIAN = [0, 2, 4, 6, 7, 11];
 const WHOLE_TONE = [0, 2, 4, 6, 8, 10];
 
 const SOLAR_SYSTEM: Mood = { rootHz: 65.41, scale: MAJOR_PENTATONIC, brightnessHz: 700, bellSeconds: 4 };
-const MILKY_WAY: Mood = { rootHz: 55, scale: LYDIAN, brightnessHz: 550, bellSeconds: 6 };
 const UNIVERSE: Mood = { rootHz: 43.65, scale: WHOLE_TONE, brightnessHz: 380, bellSeconds: 9 };
 
 const REGION_MOODS: Record<string, Mood> = {
   [HOME_REGION_ID]: SOLAR_SYSTEM,
-  'milky-way': MILKY_WAY,
+  'milky-way': MILKY_WAY_MOOD,
   everything: UNIVERSE,
 };
 

@@ -11,7 +11,7 @@ void main() {
   float a = position.x, M = position.z + day * .01720209895 / pow(a, 1.5), n = M + 2. * position.y * sin(M), r = a * (1. - position.y * cos(M)), l = n + o.y;
   vec3 p = vec3(cos(l), sin(n) * o.x, -sin(l)) * r;
   vec3 place = pl(p);
-  gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.);
+  gl_Position = project(viewMatrix * vec4(place, 1.));
   float size = length(place + org) * projectionMatrix[1][1] / max(gl_Position.w, 1e-6);
   // the faint ones only show from closer by, so the density on the screen stays the same
   float shown = min(1., size * size / (ALL_SHOWN_SIZE * ALL_SHOWN_SIZE));

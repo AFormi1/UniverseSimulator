@@ -1,14 +1,15 @@
-import { Vector3, type WebGLRenderer } from 'three';
+import { Vector3, type Quaternion, type WebGLRenderer } from 'three';
 import { CameraRig, FLAT_POLAR_ANGLE, OVERVIEW_AZIMUTH, OVERVIEW_POLAR_ANGLE } from './engine/camera-rig';
 import { advanceTime, MAX_RATE_INDEX, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
-import type { FocusTarget, Level, Pose, Region, Transition } from './engine/level';
+import type { FocusTarget, Level, Pose, Region, RegionLink, Transition } from './engine/level';
 import { prefersReducedMotion } from './engine/motion';
 import { createMusic } from './engine/music';
+import { savePlace } from './engine/place';
 import { attachPointerInput } from './engine/pointer-input';
 import { createRenderer, resizeRenderer } from './engine/renderer';
 import { sharedUniforms } from './engine/shared-uniforms';
-import { createState, type AppState } from './engine/state';
+import { createState, type AppState, type LookMode } from './engine/state';
 import { createDock } from './ui/dock';
 import { query } from './ui/dom';
 import { createInfoCard } from './ui/info-card';
@@ -16,6 +17,7 @@ import { attachKeyboard } from './ui/keyboard';
 import { createTimeDialog } from './ui/time-dialog';
 import { showToast } from './ui/toast';
 import { createTopBar } from './ui/top-bar';
+import { createPlaceDialog } from './ui/place-dialog';
 import { createViewpointBar } from './ui/viewpoint-bar';
 
 const NARROW_WIDTH = 700;
@@ -23,20 +25,30 @@ const CARD_REFRESH_MS = 120;
 const DEFAULT_SCALE_MODE = 0;
 // directions seen from a planet are only right with true distances
 const VIEWPOINT_SCALE_MODE = 1;
+// from the ground the bodies have their true size too
+const HORIZON_SCALE_MODE = 2;
+const HORIZON_VIEW_HEIGHT = 0.4;
 // 1 hour per second, a faster turning sky is hard to watch
 const MAX_COROTATION_RATE_INDEX = 2;
+// as long as the transition of #cv in styles.css
+const LEVEL_FADE_MS = 450;
 
 export interface App {
   readonly state: AppState;
   readonly camera: CameraRig;
   readonly renderer: WebGLRenderer;
   goTo(targetId: string, options?: { card?: boolean }): void;
-  showRegion(regionId: string, options?: { card?: boolean }): void;
+  openRegion(regionId: string): Promise<void>;
   lookAroundFrom(targetId: string): void;
   setScaleMode(mode: number): void;
   setDimension(dimension: AppState['dimension']): void;
   jumpTo(timeMs: number, targetId?: string): void;
   frame(nowMs: number): void;
+}
+
+interface AppOptions {
+  readonly regionLinks: readonly RegionLink[];
+  loadLevel(levelId: string): Promise<Level>;
 }
 
 function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
@@ -48,14 +60,15 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
   }
 }
 
-export function startApp(level: Level): App {
+export function startApp(initialLevel: Level, { regionLinks, loadLevel }: AppOptions): App {
+  let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
-  canvas.setAttribute('aria-label', level.viewLabel);
   const renderer = createRendererOrExplain(canvas);
   const state = createState(level.homeTargetId, level.homeRegionId);
   const rig = new CameraRig();
   const music = createMusic(level.moodOf(null, state.regionId));
-  const labels = new LabelLayer(query('#labels'), level.labels);
+  let labels: LabelLayer;
+  let isChangingLevel = false;
   let width = 1;
   let height = 1;
   let lastFrameMs = performance.now();
@@ -65,7 +78,7 @@ export function startApp(level: Level): App {
   // restored when the camera leaves the inside of a body
   let outsideView: Pick<AppState, 'scaleMode' | 'dimension'> | null = null;
 
-  const regionsBySize = [...level.regions].sort((a, b) => a.radius - b.radius);
+  let regionsBySize: Region[];
 
   const findRegion = (id: string): Region => {
     const region = level.regions.find((candidate) => candidate.id === id);
@@ -132,8 +145,11 @@ export function startApp(level: Level): App {
         ? null
         : {
             name: findTarget(state.insideTargetId).name,
+            place: state.place,
+            lookMode: state.lookMode,
             canCorotate: level.rotationOf(state.insideTargetId) !== null,
-            isCorotating: state.isCorotating,
+            hasSky: level.horizonOf(state.insideTargetId, state.place, state.timeMs) !== null,
+            isSkyMapShown: state.isSkyMapShown,
           },
     );
     music.setMood(level.moodOf(state.isTargetFocused ? state.focusId : null, state.regionId));
@@ -161,7 +177,7 @@ export function startApp(level: Level): App {
     showInstantly(outsideView);
     outsideView = null;
     state.insideTargetId = null;
-    state.isCorotating = false;
+    state.lookMode = 'stars';
     rig.leaveInside();
     rig.distance = level.radiusOf(state.focusId) * 1.5;
   }
@@ -201,11 +217,26 @@ export function startApp(level: Level): App {
     if (state.insideTargetId !== null) goTo(state.insideTargetId, { card: true });
   }
 
-  function toggleCorotation(): void {
+  function lookFrame(): Quaternion | null {
+    if (state.insideTargetId === null || state.lookMode === 'stars') return null;
+    if (state.lookMode === 'body') return level.rotationOf(state.insideTargetId);
+    return level.horizonOf(state.insideTargetId, state.place, state.timeMs);
+  }
+
+  function toggleLookMode(mode: LookMode): void {
     if (state.insideTargetId === null) return;
-    state.isCorotating = !state.isCorotating;
-    rig.setLookFrame(state.isCorotating ? level.rotationOf(state.insideTargetId) : null);
-    if (state.isCorotating && Math.abs(state.rateIndex) > MAX_COROTATION_RATE_INDEX) {
+    const previousMode = state.lookMode;
+    state.lookMode = mode === previousMode ? 'stars' : mode;
+    if (state.lookMode === 'horizon') {
+      showInstantly({ scaleMode: HORIZON_SCALE_MODE, dimension: 3 });
+      state.isSkyMapShown = true;
+    } else if (previousMode === 'horizon') showInstantly({ scaleMode: VIEWPOINT_SCALE_MODE, dimension: 3 });
+    rig.setLookFrame(lookFrame());
+    // to where the Sun, the Moon and the planets are highest
+    if (state.lookMode === 'horizon') {
+      rig.setLookDirection(new Vector3(0, HORIZON_VIEW_HEIGHT, state.place.latitudeDeg < 0 ? -1 : 1).normalize());
+    }
+    if (state.lookMode !== 'stars' && Math.abs(state.rateIndex) > MAX_COROTATION_RATE_INDEX) {
       state.rateIndex = Math.sign(state.rateIndex) * MAX_COROTATION_RATE_INDEX;
       showToast('Tempo auf 1 Stunde pro Sekunde gesenkt');
     }
@@ -236,6 +267,60 @@ export function startApp(level: Level): App {
     }
     if (options.card) state.card = 'region';
     refresh();
+  }
+
+  // the state of the previous level means nothing in the new one, only time and dimension stay
+  function showLevel(newLevel: Level): void {
+    resetViewpoint();
+    rig.finishTransition();
+    level = newLevel;
+    Object.assign(state, {
+      focusId: level.homeTargetId,
+      cardTargetId: level.homeTargetId,
+      isTargetFocused: false,
+      regionId: level.homeRegionId,
+      card: null,
+    } satisfies Partial<AppState>);
+    regionsBySize = [...level.regions].sort((a, b) => a.radius - b.radius);
+    canvas.setAttribute('aria-label', level.viewLabel);
+    const labelContainer = query('#labels');
+    labelContainer.replaceChildren();
+    labels = new LabelLayer(labelContainer, level.labels);
+    topBar.showLevel(level);
+    dock.showLevel(level);
+    timeDialog.showTimeline(level.timeline);
+    showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
+    resize();
+    // starts further out than the overview and flies in
+    rig.distance = overviewDistance(findRegion(level.homeRegionId)) * (prefersReducedMotion ? 1 : 1.9);
+    rig.pan.set(0, 0, 0);
+    rig.centerOn(focusAnchor());
+  }
+
+  // fades to another level, false when a change is already running
+  async function changeLevel(levelId: string): Promise<boolean> {
+    if (isChangingLevel) return false;
+    isChangingLevel = true;
+    document.body.classList.add('changing-level');
+    try {
+      const fade = new Promise((resolve) => setTimeout(resolve, LEVEL_FADE_MS));
+      const [newLevel] = await Promise.all([loadLevel(levelId), fade]);
+      showLevel(newLevel);
+      return true;
+    } catch (error) {
+      showToast('Dieser Bereich konnte nicht geladen werden. Bitte noch einmal versuchen.');
+      throw error;
+    } finally {
+      isChangingLevel = false;
+      document.body.classList.remove('changing-level');
+    }
+  }
+
+  // shows a region from the menu, which may belong to another level
+  async function openRegion(regionId: string): Promise<void> {
+    const link = regionLinks.find((candidate) => candidate.id === regionId);
+    if (!link) throw new Error(`Unknown region: ${regionId}`);
+    if (link.levelId === level.id || (await changeLevel(link.levelId))) showRegion(regionId, { card: true });
   }
 
   // zooming in or out leads from one region to the next
@@ -365,7 +450,9 @@ export function startApp(level: Level): App {
   }
 
   function jumpTo(timeMs: number, targetId?: string): void {
-    state.timeMs = Math.min(level.timeRange.maxMs, Math.max(level.timeRange.minMs, timeMs));
+    if (!level.timeline) return;
+    const { minMs, maxMs } = level.timeline.range;
+    state.timeMs = Math.min(maxMs, Math.max(minMs, timeMs));
     state.isPlaying = false;
     timeDialog.close();
     if (targetId !== undefined) goTo(targetId, { card: true });
@@ -375,7 +462,7 @@ export function startApp(level: Level): App {
   function frame(nowMs: number): void {
     const deltaSeconds = Math.min(0.1, (nowMs - lastFrameMs) / 1e3);
     lastFrameMs = nowMs;
-    if (advanceTime(state, deltaSeconds, level.timeRange)) {
+    if (level.timeline && advanceTime(state, deltaSeconds, level.timeline.range)) {
       refresh();
       showToast('Ende des berechenbaren Zeitraums');
     }
@@ -383,8 +470,8 @@ export function startApp(level: Level): App {
     level.updatePositions(state.timeMs);
     rig.follow(focusAnchor(), deltaSeconds);
     const minDistance = rig.isFlying ? 1e-9 : level.radiusOf(state.focusId) * 1.5;
-    const rotation = state.isCorotating && state.insideTargetId !== null ? level.rotationOf(state.insideTargetId) : null;
-    if (rotation) rig.updateLookFrame(rotation);
+    const frameOfView = lookFrame();
+    if (frameOfView) rig.updateLookFrame(frameOfView);
     rig.update(deltaSeconds, minDistance, level.maxDistance);
     followRegion();
     sharedUniforms.time.value = (nowMs / 1e3) % 1e4;
@@ -396,6 +483,8 @@ export function startApp(level: Level): App {
       focusId: state.focusId,
       isTargetFocused: state.isTargetFocused,
       insideTargetId: state.insideTargetId,
+      horizon: state.lookMode === 'horizon' ? frameOfView : null,
+      isSkyMapShown: state.isSkyMapShown,
       origin: rig.origin,
       camera: rig.camera,
       cameraDistance: rig.isInside ? 0 : rig.distance,
@@ -420,11 +509,13 @@ export function startApp(level: Level): App {
   }
 
   function togglePlay(): void {
+    if (!level.timeline) return;
     state.isPlaying = !state.isPlaying;
     refresh();
   }
 
   function setRate(rateIndex: number): void {
+    if (!level.timeline) return;
     state.rateIndex = rateIndex;
     refresh();
   }
@@ -447,8 +538,6 @@ export function startApp(level: Level): App {
   }
 
   const topBar = createTopBar({
-    regions: level.regions,
-    scaleModes: level.scaleModes,
     toggleMusic() {
       music.toggle();
       return music.isOn;
@@ -457,11 +546,9 @@ export function startApp(level: Level): App {
     setDimension,
   });
   const dock = createDock({
-    targets: level.targets,
-    regions: level.regions,
-    homeRegionId: level.homeRegionId,
+    regionLinks,
     selectTarget: (id) => goTo(id, { card: true }),
-    selectRegion: (id) => showRegion(id, { card: true }),
+    selectRegion: (id) => void openRegion(id),
     showAll: showHomeRegion,
     togglePlay,
     jumpToNow() {
@@ -477,7 +564,7 @@ export function startApp(level: Level): App {
       state.isPlaying = true;
       setRate(rateIndex);
     },
-    openTimeDialog: () => timeDialog.open(state.timeMs, level.findUpcomingMoments(state.timeMs)),
+    openTimeDialog: () => timeDialog.open(state.timeMs, level.timeline?.findUpcomingMoments(state.timeMs) ?? []),
   });
   const infoCard = createInfoCard({
     close: closeCard,
@@ -485,17 +572,24 @@ export function startApp(level: Level): App {
     fly: () => goTo(state.cardTargetId, { card: true }),
     lookAround: () => lookAroundFrom(state.cardTargetId),
   });
-  const viewpointBar = createViewpointBar({ toggleCorotation, leave: leaveViewpoint });
-  const timeDialog = createTimeDialog({
-    timeRange: level.timeRange,
-    moments: level.moments,
-    note: level.timeNote,
-    jumpTo,
-    jumpToToday,
+  const viewpointBar = createViewpointBar({
+    toggleLookMode,
+    toggleSkyMap() {
+      state.isSkyMapShown = !state.isSkyMapShown;
+      refresh();
+    },
+    choosePlace: () => placeDialog.open(state.place),
+    leave: leaveViewpoint,
   });
+  const placeDialog = createPlaceDialog((place) => {
+    state.place = place;
+    savePlace(place);
+    refresh();
+  });
+  const timeDialog = createTimeDialog({ jumpTo, jumpToToday });
 
   attachKeyboard({
-    isBlocked: () => timeDialog.isOpen,
+    isBlocked: () => timeDialog.isOpen || placeDialog.isOpen,
     togglePlay,
     zoom,
     showOverview: () => (state.insideTargetId === null ? showHomeRegion() : leaveViewpoint()),
@@ -515,15 +609,11 @@ export function startApp(level: Level): App {
   });
   addEventListener('resize', resize);
   new ResizeObserver(resize).observe(query('#card'));
-  resize();
 
-  // start further out than the overview and fly in
-  rig.distance = overviewDistance(findRegion(level.homeRegionId)) * (prefersReducedMotion ? 1 : 1.9);
-  level.updatePositions(state.timeMs);
-  rig.centerOn(focusAnchor());
+  showLevel(initialLevel);
   goTo('');
   resize();
   renderer.setAnimationLoop(frame);
 
-  return { state, camera: rig, renderer, goTo, showRegion, lookAroundFrom, setScaleMode, setDimension, jumpTo, frame };
+  return { state, camera: rig, renderer, goTo, openRegion, lookAroundFrom, setScaleMode, setDimension, jumpTo, frame };
 }

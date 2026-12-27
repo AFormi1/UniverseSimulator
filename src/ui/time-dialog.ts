@@ -1,18 +1,16 @@
-import type { Moment, TimeRange } from '../engine/level';
+import type { Moment, Timeline } from '../engine/level';
 import { onClick, query } from './dom';
 import { formatDate, toDateTimeInputValue } from './format';
 import { showToast } from './toast';
 
 interface TimeDialogOptions {
-  timeRange: TimeRange;
-  moments: readonly Moment[];
-  note: string;
   jumpTo(timeMs: number, targetId?: string): void;
   jumpToToday(): void;
 }
 
 export interface TimeDialog {
   readonly isOpen: boolean;
+  showTimeline(timeline: Timeline | null): void;
   open(timeMs: number, upcoming: readonly Moment[]): void;
   close(): void;
 }
@@ -37,10 +35,6 @@ export function createTimeDialog(options: TimeDialogOptions): TimeDialog {
   const dialog = query<HTMLDialogElement>('#sheet');
   const input = query<HTMLInputElement>('#when');
   const dayOf = (timeMs: number): string => new Date(timeMs).toISOString().slice(0, 10);
-  input.min = `${dayOf(options.timeRange.minMs)}T00:00`;
-  input.max = `${dayOf(options.timeRange.maxMs)}T23:59`;
-  query('#note').textContent = options.note;
-  showMoments(query('#past'), options.moments, options.jumpTo);
 
   onClick('#sx', () => dialog.close());
   onClick('#sheet-today', () => {
@@ -59,6 +53,13 @@ export function createTimeDialog(options: TimeDialogOptions): TimeDialog {
   return {
     get isOpen() {
       return dialog.open;
+    },
+    showTimeline(timeline) {
+      if (!timeline) return;
+      input.min = `${dayOf(timeline.range.minMs)}T00:00`;
+      input.max = `${dayOf(timeline.range.maxMs)}T23:59`;
+      query('#note').textContent = timeline.note;
+      showMoments(query('#past'), timeline.moments, options.jumpTo);
     },
     open(timeMs, upcoming) {
       input.value = toDateTimeInputValue(timeMs);

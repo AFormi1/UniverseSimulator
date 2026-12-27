@@ -2,5 +2,5 @@
 uniform float r;
 
 void main() {
-  gl_Position = projectionMatrix * viewMatrix * vec4(pl(position * r), 1.);
+  gl_Position = project(viewMatrix * vec4(pl(position * r), 1.));
 }

@@ -4,5 +4,5 @@ varying float o;
 
 void main() {
   o = f;
-  gl_Position = projectionMatrix * viewMatrix * vec4(pl(position), 1.);
+  gl_Position = project(viewMatrix * vec4(pl(position), 1.));
 }

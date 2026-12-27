@@ -1,3 +1,8 @@
+import { loadPlace, type Place } from './place';
+
+// what stands still for a camera inside a body: the stars, the body itself or the horizon of a place on it
+export type LookMode = 'stars' | 'body' | 'horizon';
+
 export interface AppState {
   timeMs: number;
   isPlaying: boolean;
@@ -9,8 +14,10 @@ export interface AppState {
   isTargetFocused: boolean;
   // the body the camera is inside of
   insideTargetId: string | null;
-  // whether the camera turns with that body
-  isCorotating: boolean;
+  lookMode: LookMode;
+  // lines and names of the constellations
+  isSkyMapShown: boolean;
+  place: Place;
   regionId: string;
   // what the info card shows, null hides it
   card: 'target' | 'region' | null;
@@ -27,7 +34,9 @@ export const createState = (homeTargetId: string, homeRegionId: string): AppStat
   focusId: homeTargetId,
   isTargetFocused: false,
   insideTargetId: null,
-  isCorotating: false,
+  lookMode: 'stars',
+  isSkyMapShown: false,
+  place: loadPlace(),
   regionId: homeRegionId,
   card: null,
   cardTargetId: homeTargetId,

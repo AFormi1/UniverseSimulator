@@ -34,6 +34,7 @@ export function createInfoCard(options: InfoCardOptions): InfoCard {
       card.hidden = !subject;
       title.textContent = subject?.name ?? '';
       description.textContent = subject?.description ?? '';
+      query('#card small').textContent = (subject && 'note' in subject && subject.note) || '';
     },
     showActions(actions) {
       query('#card-actions').hidden = !actions || !(actions.canFly || actions.canLookAround);

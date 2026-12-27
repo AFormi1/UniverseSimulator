@@ -1,5 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { LevelLabel } from './level';
+import { projectToClip } from './projection';
 
 const LINE_HEIGHT = 17;
 const PICK_RADIUS = 34;
@@ -48,12 +49,14 @@ export class LabelLayer {
       return targetId === focusId ? 1 : 0;
     };
     const ordered = [...this.placed].sort((a, b) => priorityOf(b) - priorityOf(a));
-    // pixels per unit at distance 1
+    // pixels per unit at depth 1
     const magnification = (camera.projectionMatrix.elements[5] * height) / 2;
     for (const placed of ordered) {
-      placed.anchor = this.project(placed.label.position, camera, width, height);
+      const point = this.projected.copy(placed.label.position);
+      const depth = projectToClip(point, camera);
+      placed.anchor = depth === null ? null : { x: ((point.x + 1) * width) / 2, y: ((1 - point.y) * height) / 2 };
+      placed.pixelRadius = depth === null ? 0 : (placed.label.radius / depth) * magnification;
       placed.cameraDistance = placed.label.position.distanceTo(camera.position);
-      placed.pixelRadius = (placed.label.radius / placed.cameraDistance) * magnification;
     }
     for (const placed of ordered) placed.isCovered = this.isCovered(placed);
     for (const placed of ordered) {
@@ -138,10 +141,5 @@ export class LabelLayer {
 
   private anchorOf(targetId: string): ScreenPoint | null {
     return this.placed.find(({ label }) => label.targetId === targetId)?.anchor ?? null;
-  }
-
-  private project(position: Vector3, camera: PerspectiveCamera, width: number, height: number): ScreenPoint | null {
-    const point = this.projected.copy(position).project(camera);
-    return point.z < 1 ? { x: ((point.x + 1) * width) / 2, y: ((1 - point.y) * height) / 2 } : null;
   }
 }

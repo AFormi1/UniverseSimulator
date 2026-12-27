@@ -250,7 +250,8 @@ export class CameraRig {
     return new Vector3().setFromSphericalCoords(1, this.polarAngle, this.azimuth).negate();
   }
 
-  private setLookDirection(direction: Vector3): void {
+  // relative to the look frame
+  setLookDirection(direction: Vector3): void {
     const angles = new Spherical().setFromVector3(direction.clone().negate());
     this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(MIN_POLAR_ANGLE, angles.phi));
     this.azimuth = angles.theta;

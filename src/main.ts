@@ -2,7 +2,7 @@ import '@fontsource/saira-semi-condensed/400.css';
 import '@fontsource/saira-semi-condensed/500.css';
 import '@fontsource/saira-semi-condensed/600.css';
 import { startApp, type App } from './app';
-import { LEVELS } from './levels/registry';
+import { loadLevel, REGION_LINKS } from './levels/registry';
 import './ui/styles.css';
 
 declare global {
@@ -12,5 +12,4 @@ declare global {
   }
 }
 
-const [innermostLevel] = LEVELS;
-window.SIM = startApp(await innermostLevel.load());
+window.SIM = startApp(await loadLevel('solar-system'), { regionLinks: REGION_LINKS, loadLevel });

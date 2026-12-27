@@ -1,0 +1,161 @@
+import type { Fact, FocusTarget } from '../../../engine/level';
+
+export const SUN_ID = 'Sonne';
+export const CENTER_ID = 'SgrA';
+
+// how a landmark is drawn, the numbers are used in landmark.frag.glsl
+export const LANDMARK_LOOKS = {
+  star: 0,
+  nebula: 1,
+  'open-cluster': 2,
+  'globular-cluster': 3,
+  'black-hole': 4,
+  galaxy: 5,
+} as const;
+
+export interface Landmark extends FocusTarget {
+  readonly look: keyof typeof LANDMARK_LOOKS;
+  // longitude and latitude in degrees, distance from the Sun in light-years
+  readonly galactic: readonly [longitude: number, latitude: number, distance: number];
+  // in light-years, for stars and black holes the size of their glow
+  readonly radius: number;
+  // the distance as it is told, where it is not well known
+  readonly distanceText?: string;
+  readonly facts: readonly Fact[];
+}
+
+export const LANDMARKS: readonly Landmark[] = [
+  {
+    id: SUN_ID, name: 'Sonne', color: '#ffd27a', look: 'star', galactic: [0, 0, 0], radius: 0.3,
+    description: 'Hier sind wir. Alle Sterne, die du nachts mit freiem Auge siehst, liegen in dieser kleinen Ecke.',
+    facts: [
+      { label: 'Umlauf ums Zentrum', value: 'rund 230 Mio. Jahre' },
+      { label: 'Tempo', value: 'rund 850 000 km/h' },
+      { label: 'Zu Hause im', value: 'Orionarm' },
+    ],
+  },
+  {
+    id: CENTER_ID, name: 'Sagittarius A*', color: '#ffab5e', look: 'black-hole', galactic: [0, 0, 26580], radius: 1,
+    description: 'Das riesige Schwarze Loch in der Mitte der Milchstraße. Hier viel zu groß gezeichnet.',
+    distanceText: 'rund 26 700 Lichtjahre',
+    facts: [
+      { label: 'Masse', value: '4,3 Mio. Sonnen' },
+      { label: 'Erstes Bild', value: '2022' },
+    ],
+  },
+  {
+    id: 'M42', name: 'Orionnebel', color: '#ff8fb0', look: 'nebula', galactic: [209, -19.4, 1340], radius: 12,
+    description: 'Die nächste große Sternfabrik. Mit freiem Auge als Fleck unter dem Gürtel des Orion zu sehen.',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 24 Lichtjahre' },
+      { label: 'Junge Sterne', value: 'rund 2 000' },
+    ],
+  },
+  {
+    id: 'M8', name: 'Lagunennebel', color: '#ff7f9c', look: 'nebula', galactic: [5.96, -1.17, 4100], radius: 50,
+    description: 'Leuchtendes Gas im Schützen, von jungen heißen Sternen zum Strahlen gebracht.',
+    facts: [{ label: 'Durchmesser', value: 'rund 100 Lichtjahre' }],
+  },
+  {
+    id: 'M16', name: 'Adlernebel', color: '#8fd8c0', look: 'nebula', galactic: [16.95, 0.79, 5700], radius: 35,
+    description: 'Hier stehen die „Säulen der Schöpfung“, das berühmteste Bild des Hubble-Teleskops.',
+    facts: [{ label: 'Durchmesser', value: 'rund 70 Lichtjahre' }],
+  },
+  {
+    id: 'Rosette', name: 'Rosettennebel', color: '#ff6f86', look: 'nebula', galactic: [206.3, -2.1, 5000], radius: 65,
+    description: 'Ein Ring aus Gas. Die jungen Sterne in der Mitte haben das Loch hineingeblasen.',
+    facts: [{ label: 'Durchmesser', value: 'rund 130 Lichtjahre' }],
+  },
+  {
+    id: 'Carina', name: 'Carinanebel', color: '#ff9a7a', look: 'nebula', galactic: [287.6, -0.6, 8500], radius: 150,
+    description: 'Viermal so hell wie der Orionnebel. Darin steht Eta Carinae, ein Stern kurz vor der Explosion.',
+    facts: [{ label: 'Durchmesser', value: 'rund 300 Lichtjahre' }],
+  },
+  {
+    id: 'M1', name: 'Krebsnebel', color: '#8fc6ff', look: 'nebula', galactic: [184.56, -5.78, 6500], radius: 5.5,
+    description: 'Rest eines Sterns, dessen Explosion Menschen im Jahr 1054 sogar am Tag gesehen haben.',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 11 Lichtjahre' },
+      { label: 'Pulsar in der Mitte', value: '30 Drehungen pro s' },
+    ],
+  },
+  {
+    id: 'M45', name: 'Plejaden', color: '#a8c8ff', look: 'open-cluster', galactic: [166.6, -23.5, 444], radius: 9,
+    description: 'Das Siebengestirn, ein junger Sternhaufen. Als er entstand, lebten auf der Erde Dinosaurier.',
+    facts: [
+      { label: 'Alter', value: 'rund 100 Mio. Jahre' },
+      { label: 'Sterne', value: 'über 1 000' },
+    ],
+  },
+  {
+    id: 'hChi', name: 'h und χ Persei', color: '#b8d0ff', look: 'open-cluster', galactic: [134.9, -3.7, 7500], radius: 35,
+    description: 'Zwei junge Sternhaufen nebeneinander im Perseus-Arm, im Fernglas ein Prachtstück.',
+    facts: [{ label: 'Alter', value: 'rund 14 Mio. Jahre' }],
+  },
+  {
+    id: 'M13', name: 'Herkuleshaufen', color: '#ffd9a0', look: 'globular-cluster', galactic: [59, 40.9, 23000], radius: 72,
+    description: 'Uralter Kugelsternhaufen. 1974 schickten Menschen eine Funkbotschaft dorthin.',
+    facts: [
+      { label: 'Sterne', value: 'mehrere 100 000' },
+      { label: 'Alter', value: 'rund 12 Mrd. Jahre' },
+      { label: 'Botschaft kommt an', value: 'in rund 23 000 Jahren' },
+    ],
+  },
+  {
+    id: 'OmegaCen', name: 'Omega Centauri', color: '#ffcf8f', look: 'globular-cluster', galactic: [309.1, 14.97, 17000], radius: 75,
+    description: 'Der größte Kugelsternhaufen der Milchstraße, vielleicht der Kern einer verschluckten Galaxie.',
+    facts: [
+      { label: 'Sterne', value: 'rund 10 Mio.' },
+      { label: 'Alter', value: 'rund 12 Mrd. Jahre' },
+    ],
+  },
+  {
+    id: 'Tuc47', name: '47 Tucanae', color: '#ffe0b0', look: 'globular-cluster', galactic: [305.9, -44.9, 14700], radius: 60,
+    description: 'Zweithellster Kugelsternhaufen am Himmel, von der Südhalbkugel aus mit freiem Auge zu sehen.',
+    facts: [{ label: 'Sterne', value: 'rund 1 Mio.' }],
+  },
+  {
+    id: 'Proxima', name: 'Proxima Centauri', color: '#ff9c6b', look: 'star', galactic: [313.9, -1.9, 4.25], radius: 0.05,
+    description: 'Der nächste Stern nach der Sonne, ein kleiner Roter Zwerg mit mindestens einem Planeten.',
+    distanceText: '4,2 Lichtjahre',
+    facts: [{ label: 'Voyager 1 bräuchte', value: 'rund 75 000 Jahre' }],
+  },
+  {
+    id: 'Sirius', name: 'Sirius', color: '#cfe0ff', look: 'star', galactic: [227.2, -8.9, 8.6], radius: 0.1,
+    description: 'Der hellste Stern am Nachthimmel.',
+    distanceText: '8,6 Lichtjahre',
+    facts: [{ label: 'Leuchtkraft', value: 'rund 25 Sonnen' }],
+  },
+  {
+    id: 'Trappist', name: 'TRAPPIST-1', color: '#ff7a5c', look: 'star', galactic: [69.7, -56.6, 40.7], radius: 0.1,
+    description: 'Winziger Stern mit sieben Planeten, die alle ungefähr so groß wie die Erde sind.',
+    facts: [{ label: 'Planeten', value: '7' }],
+  },
+  {
+    id: 'Polaris', name: 'Polarstern', color: '#fff0cf', look: 'star', galactic: [123.3, 26.5, 433], radius: 2,
+    description: 'Steht fast genau über dem Nordpol und zeigt deshalb immer nach Norden.',
+    facts: [{ label: 'Leuchtkraft', value: 'über 1 000 Sonnen' }],
+  },
+  {
+    // placed where the star catalogue has it
+    id: 'Betelgeuse', name: 'Beteigeuze', color: '#ff9058', look: 'star', galactic: [199.8, -9, 498], radius: 2,
+    description: 'Roter Überriese im Orion. Er wird als Supernova enden, irgendwann in den nächsten 100 000 Jahren.',
+    distanceText: 'rund 500 bis 700 Lichtjahre',
+    facts: [{ label: 'Durchmesser', value: 'rund 700 Sonnen' }],
+  },
+  {
+    id: 'CygX1', name: 'Cygnus X-1', color: '#9fb8ff', look: 'black-hole', galactic: [71.33, 3.07, 7200], radius: 0.5,
+    description: 'Das erste Objekt, das als Schwarzes Loch anerkannt wurde. Es saugt Gas von einem blauen Riesen ab.',
+    facts: [{ label: 'Masse', value: 'rund 21 Sonnen' }],
+  },
+  {
+    id: 'LMC', name: 'Große Magellansche Wolke', color: '#b9c8ff', look: 'galaxy', galactic: [280.47, -32.89, 163000], radius: 7000,
+    description: 'Kleine Nachbargalaxie, die um die Milchstraße kreist oder gerade an ihr vorbeizieht.',
+    facts: [{ label: 'Sterne', value: 'rund 20 Mrd.' }],
+  },
+  {
+    id: 'SMC', name: 'Kleine Magellansche Wolke', color: '#a9bcf5', look: 'galaxy', galactic: [302.8, -44.3, 200000], radius: 4500,
+    description: 'Die kleinere Begleiterin der Großen Magellanschen Wolke.',
+    facts: [{ label: 'Sterne', value: 'einige Mrd.' }],
+  },
+];

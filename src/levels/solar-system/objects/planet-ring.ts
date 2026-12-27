@@ -8,7 +8,7 @@ export type PlanetRing = Mesh<RingGeometry, ShaderMaterial>;
 
 // radii are multiples of the planet radius, the shaders rely on them
 export function createPlanetRing(scene: Scene): PlanetRing {
-  const geometry = new RingGeometry(1.24, 2.27, 128, 1).rotateX(-Math.PI / 2);
+  const geometry = new RingGeometry(1.24, 2.27, 128, 8).rotateX(-Math.PI / 2);
   const material = createMaterial(
     vertexShader,
     noise + fragmentShader,

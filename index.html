@@ -17,8 +17,9 @@
 <section id="card" class="pan" hidden>
   <h2></h2><button class="x" id="close" aria-label="Schließen">×</button><p></p><dl></dl><button class="link" id="shortcut"></button>
   <div id="card-actions"><button id="fly">Hinfliegen</button><button id="look-around" title="Setzt dich in die Mitte des Himmelskörpers">Von hier aus umsehen</button></div>
+  <small></small>
 </section>
-<div id="viewpoint" class="pan" hidden><span></span><button id="corotate" aria-pressed="false" title="Der Himmel dreht sich wie für jemanden, der dort steht">Mitdrehen</button><button id="leave">Verlassen</button></div>
+<div id="viewpoint" class="pan" hidden><span></span><button id="corotate" aria-pressed="false" title="Der Himmel dreht sich wie für jemanden, der dort steht">Mitdrehen</button><button id="my-sky" aria-pressed="false" title="Der Himmel über deinem Ort, mit Horizont">Mein Himmel</button><button id="sky-map" aria-pressed="false">Sternbilder</button><button id="choose-place">Ort</button><button id="leave">Verlassen</button></div>
 <div id="dock" class="pan">
   <div id="targets">
     <div id="region">
@@ -36,6 +37,12 @@
   </div>
 </div>
 <div id="toast" class="pan" role="status"></div>
+<dialog id="place" class="pan">
+  <h2>Dein Ort</h2><button class="x" id="place-close" aria-label="Schließen">×</button>
+  <button class="go" id="locate">Meinen Standort verwenden</button>
+  <form><label>Breite (Nord +)<input id="latitude" type="number" min="-90" max="90" step="any" required></label><label>Länge (Ost +)<input id="longitude" type="number" min="-180" max="180" step="any" required></label><button>Übernehmen</button></form>
+  <p>Der Ort bleibt in diesem Browser gespeichert und wird nirgends hingeschickt.</p>
+</dialog>
 <dialog id="sheet" class="pan">
   <h2>Zeitreise</h2><button class="x" id="sx" aria-label="Schließen">×</button>
   <form id="tf"><input id="when" type="datetime-local" aria-label="Datum und Uhrzeit"><button class="go">Hinreisen</button><button type="button" id="sheet-today">Heute</button></form>
