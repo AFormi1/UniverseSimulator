@@ -1,11 +1,13 @@
 import type { Fact } from '../../engine/level';
 
 export const REGION_NAMES = {
-  everything: 'Alles',
-  solarSystem: 'Unser Sonnensystem',
+  solarSystem: 'Sonnensystem',
   milkyWay: 'Milchstraße',
   alphaCentauri: 'Alpha Centauri',
   localGroup: 'Lokale Gruppe',
+  virgoSupercluster: 'Virgo-Superhaufen',
+  nearbyUniverse: 'Nahes Universum',
+  cosmicWeb: 'Kosmisches Netz',
 };
 
 export const MILKY_WAY_FACTS: readonly Fact[] = [

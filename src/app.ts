@@ -2,7 +2,7 @@ import { Vector3, type Quaternion, type WebGLRenderer } from 'three';
 import { CameraRig, FLAT_POLAR_ANGLE, OVERVIEW_AZIMUTH, OVERVIEW_POLAR_ANGLE } from './engine/camera-rig';
 import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
-import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, Timeline, Transition } from './engine/level';
+import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, SearchEntry, Timeline, Transition } from './engine/level';
 import { prefersReducedMotion } from './engine/motion';
 import { createMusic } from './engine/music';
 import { savePlace } from './engine/place';
@@ -16,6 +16,7 @@ import { createDock } from './ui/dock';
 import { onClick, query } from './ui/dom';
 import { createInfoCard } from './ui/info-card';
 import { attachKeyboard } from './ui/keyboard';
+import { createSearchDialog } from './ui/search-dialog';
 import { createTimeDialog } from './ui/time-dialog';
 import { showToast } from './ui/toast';
 import { createTopBar } from './ui/top-bar';
@@ -57,6 +58,7 @@ interface AppOptions {
   readonly outermostRegionId: string;
   readonly credits: readonly Credit[];
   loadLevel(levelId: string): Promise<Level>;
+  loadSearchEntries(): Promise<readonly SearchEntry[]>;
   readonly passages: readonly Passage[];
 }
 
@@ -71,7 +73,7 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export function startApp(
   initialLevel: Level,
-  { regionLinks, outermostRegionId, credits, passages, loadLevel }: AppOptions,
+  { regionLinks, outermostRegionId, credits, passages, loadLevel, loadSearchEntries }: AppOptions,
 ): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
@@ -108,23 +110,25 @@ export function startApp(
     return region;
   };
 
-  const overviewDistance = (region: Region): number =>
-    rig.overviewDistance(region.radius, width < NARROW_WIDTH ? 290 : 150);
+  const overviewDistance = (radius: number): number =>
+    rig.overviewDistance(radius, width < NARROW_WIDTH ? 290 : 150);
 
   const overviewPose = (regionId: string): Pose => ({
-    distance: overviewDistance(findRegion(regionId)),
+    distance: overviewDistance(findRegion(regionId).radius),
     polarAngle: OVERVIEW_POLAR_ANGLE,
     azimuth: findRegion(regionId).overviewAzimuth ?? OVERVIEW_AZIMUTH,
   });
 
-  // the regions change halfway between their overviews
-  function regionIdAt(distance: number): string {
+  // The regions change halfway between their overviews. A focused target may belong to a larger one.
+  function regionIdAt(distance: number, targetId = state.isTargetFocused ? state.focusId : null): string {
     if (state.scaleMode !== DEFAULT_SCALE_MODE) return level.homeRegionId;
     const index = regionsBySize.findIndex((region, i) => {
       const next = regionsBySize[i + 1];
-      return !next || distance < Math.sqrt(overviewDistance(region) * overviewDistance(next));
+      return !next || distance < overviewDistance(Math.sqrt(region.radius * next.radius));
     });
-    return regionsBySize[index].id;
+    const ownRegionId = targetId === null ? undefined : findTarget(targetId).regionId;
+    const ownIndex = regionsBySize.findIndex(({ id }) => id === ownRegionId);
+    return regionsBySize[Math.max(index, ownIndex)].id;
   }
 
   const hasTarget = (id: string): boolean => level.targets.some((target) => target.id === id);
@@ -139,6 +143,12 @@ export function startApp(
 
   const targetPose = (id: string) =>
     level.closeUpPose(id, { azimuth: rig.azimuth, isNarrow: width < NARROW_WIDTH });
+
+  // the region that shows a target from close by
+  const regionIdOf = (targetId: string): string => regionIdAt(targetPose(targetId).distance, targetId);
+
+  // false after zooming out from it to a larger region
+  const isAtTarget = (): boolean => state.isTargetFocused && state.regionId === regionIdOf(state.focusId);
 
   function refreshLive(): void {
     dock.showTime(state.timeMs);
@@ -160,7 +170,7 @@ export function startApp(
 
   function refresh(): void {
     topBar.refresh(state);
-    dock.refresh(state);
+    dock.refresh(state, isAtTarget());
     infoCard.show(cardSubject());
     const isFocused = state.isTargetFocused && state.focusId === state.cardTargetId;
     infoCard.showActions(
@@ -232,9 +242,9 @@ export function startApp(
     rig.finishTransition();
     state.focusId = targetId;
     state.isTargetFocused = true;
-    state.regionId = level.homeRegionId;
     state.card = null;
     level.updatePositions(state.timeMs);
+    state.regionId = regionIdOf(targetId);
     // comes in from the far side, so that the view already points to the middle of the level
     const { x, y, z } = directionToHome(targetId);
     const pose = { distance: level.radiusOf(targetId) * 1.05, polarAngle: Math.acos(-y), azimuth: Math.atan2(-x, -z) };
@@ -321,7 +331,7 @@ export function startApp(
     showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
     resize();
     // starts further out than the overview and flies in
-    rig.distance = overviewDistance(findRegion(level.homeRegionId)) * (prefersReducedMotion ? 1 : 1.9);
+    rig.distance = overviewDistance(findRegion(level.homeRegionId).radius) * (prefersReducedMotion ? 1 : 1.9);
     rig.pan.set(0, 0, 0);
     rig.centerOn(focusAnchor());
   }
@@ -339,8 +349,10 @@ export function startApp(
     const viewRadius = level.radiusAt(lightYears);
     if (state.dimension === 2) rig.viewRadius = viewRadius;
     else {
-      const nextRegion = isInward ? findRegion(level.homeRegionId) : regionsBySize[regionsBySize.length - 1];
-      rig.takeOver(orientation.premultiply(level.galacticFrame()), viewRadius, overviewDistance(nextRegion));
+      const largerRegion =
+        regionsBySize.find(({ radius }) => radius > viewRadius) ?? regionsBySize[regionsBySize.length - 1];
+      const nextRegion = isInward ? findRegion(level.homeRegionId) : largerRegion;
+      rig.takeOver(orientation.premultiply(level.galacticFrame()), viewRadius, overviewDistance(nextRegion.radius));
     }
     rig.centerOn(focusAnchor());
     state.regionId = regionIdAt(rig.distance);
@@ -450,13 +462,17 @@ export function startApp(
     }
   }
 
-  // shows an entry of the region menu, which may belong to another level
-  async function openRegion(regionId: string, options: { card?: boolean } = { card: true }): Promise<void> {
+  async function openRegion(regionId: string, options?: { card?: boolean }): Promise<void> {
     const link = regionLinks.find((candidate) => candidate.id === regionId);
     if (!link) throw new Error(`Unknown region: ${regionId}`);
+    await openLink(link, options);
+  }
+
+  // shows a region or a target, which may belong to another level
+  async function openLink(link: RegionLink, options: { card?: boolean } = { card: true }): Promise<void> {
     if (link.levelId !== level.id && !(await changeLevel(link.levelId))) return;
     if (link.targetId) goTo(link.targetId, options);
-    else showRegion(regionId, options);
+    else showRegion(link.id, options);
   }
 
   // zooming in or out leads from one region to the next
@@ -466,8 +482,7 @@ export function startApp(
     if (regionId === state.regionId) return;
     state.regionId = regionId;
     if (state.card) {
-      const isBackAtTarget = regionId === level.homeRegionId && state.isTargetFocused;
-      state.card = isBackAtTarget ? 'target' : 'region';
+      state.card = isAtTarget() ? 'target' : 'region';
       state.cardTargetId = state.focusId;
     }
     refresh();
@@ -483,10 +498,10 @@ export function startApp(
     rig.finishTransition();
     state.focusId = targetId;
     state.isTargetFocused = true;
-    state.regionId = level.homeRegionId;
     state.card = 'target';
     state.cardTargetId = targetId;
     level.updatePositions(state.timeMs);
+    state.regionId = regionIdOf(targetId);
     flyTo(targetPose(targetId));
     refresh();
   }
@@ -729,11 +744,18 @@ export function startApp(
   });
   const creditsDialog = createCreditsDialog(credits);
   onClick('#about', () => creditsDialog.open());
+  const searchDialog = createSearchDialog({
+    loadEntries: loadSearchEntries,
+    select: (entry) => void openLink(entry),
+    showError: () => showToast('Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen.'),
+  });
+  onClick('#search-open', () => void searchDialog.open());
   const timeDialog = createTimeDialog({ jumpTo, jumpToToday });
 
   attachKeyboard({
-    isBlocked: () => timeDialog.isOpen || placeDialog.isOpen || creditsDialog.isOpen,
+    isBlocked: () => timeDialog.isOpen || placeDialog.isOpen || creditsDialog.isOpen || searchDialog.isOpen,
     togglePlay,
+    openSearch: () => void searchDialog.open(),
     zoom,
     showOverview: () => (state.insideTargetId === null ? showEverything() : leaveViewpoint()),
     changeRate,

@@ -1,7 +1,8 @@
 # Licences of the data files
 
 The program code is not covered by these terms, only the files listed here. All of them are extracts written by
-`scripts/prepare-galaxy-data.mjs` and `scripts/prepare-cosmos-data.mjs`: rows were selected, distances turned into positions in light-years and rounded.
+`scripts/prepare-galaxy-data.mjs`, `scripts/prepare-cosmos-data.mjs` and `scripts/prepare-cosmic-web.mjs`: rows were
+selected, distances turned into positions in light-years and rounded.
 
 | File | Source | Terms |
 |---|---|---|
@@ -10,3 +11,7 @@ The program code is not covered by these terms, only the files listed here. All 
 | `milky-way/data/globular-clusters.json` | [Harris 1996 (2010 edition)](https://physics.mcmaster.ca/~harris/mwgc.dat) | Free of charge for everybody, the website has to be named as the source |
 | `milky-way/data/star-forming-regions.json` | [Reid et al. 2019](https://arxiv.org/abs/1910.03357), table 1 | Measured values, the study is cited |
 | `cosmos/data/dwarf-galaxies.json` | [Local Volume Database 1.1.3](https://github.com/apace7/local_volume_database), [Pace 2025](https://arxiv.org/abs/2411.07424) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), the study is cited |
+| `cosmos/data/nearby-galaxies.bin`, `cosmos/data/laniakea-flow.bin` | Redshifts: [2MASS Redshift Survey](https://heasarc.gsfc.nasa.gov/W3Browse/all/twomassrsc.html), Huchra et al. 2012, table served by NASA HEASARC | [U.S. government work](https://catalog.data.gov/dataset/2mass-redshift-survey-2mrs-catalog) according to data.gov, HEASARC is acknowledged |
+| the same files | Distances: [Cosmicflows-4](https://doi.org/10.3847/1538-4357/ac94d8), Tully et al. 2023, tables via VizieR | Article: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). VizieR names CC BY-NC for tables of AAS journals, **so no commercial use** |
+| `cosmos/data/cosmic-web.bin` | [Sloan Digital Sky Survey](https://www.sdss.org), DR18, galaxies of the Legacy survey | [Public domain](https://www.sdss.org/collaboration/), acknowledged as asked for |
+| `cosmos/data/cosmic-web-filling.bin` | Turned copies of the same galaxies where SDSS did not measure, **not real places** | As above |

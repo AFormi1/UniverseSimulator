@@ -27,6 +27,21 @@ export function fromGalactic(longitudeDeg, latitudeDeg, distanceParsecs) {
   ];
 }
 
+// Int16 in the axes of the scene: to the centre, north, against the rotation
+export function writePosition(bytes, offset, [toCenter, withRotation, north], lightYearsPerStep) {
+  [toCenter, north, -withRotation].forEach((megaparsecs, axis) =>
+    bytes.writeInt16LE(Math.round((megaparsecs * 1e6 * LIGHT_YEARS_PER_PARSEC) / lightYearsPerStep), offset + axis * 2),
+  );
+}
+
+// 0 to 1 as one byte
+export const toByte = (value) => Math.round(Math.min(1, Math.max(0, value)) * 255);
+
+export async function writeBinary(path, bytes) {
+  await writeFile(outputUrl(path), bytes);
+  console.log(`${path}: ${bytes.length} bytes`);
+}
+
 export async function writeRows(path, rows, minimumCount) {
   if (rows.length < minimumCount) throw new Error(`Only ${rows.length} rows for ${path}`);
   await writeFile(outputUrl(path), `[\n${rows.map((row) => JSON.stringify(row)).join(',\n')}\n]\n`);

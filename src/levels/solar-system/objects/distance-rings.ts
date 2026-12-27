@@ -12,22 +12,17 @@ interface RingMark {
 }
 
 const SEGMENTS = 256;
-// a landmark shows once the camera is this many ring radii away
-const LANDMARK_VIEW_RADII = 1.7;
-// direction from the Sun to the labels: the landmarks' ones at the far side, clear of the controls
+// the ring of the nearest star shows once the camera is this many of its radii away
+const NEAREST_STAR_VIEW_RADII = 1.7;
+// direction from the Sun to the labels: the one of the nearest star at the far side, clear of the controls
 const AU_LABEL_DIRECTION = new Vector3(1, 0, 1).normalize();
-const LANDMARK_LABEL_DIRECTION = new Vector3(-0.565, 0, -0.825).normalize();
+const NEAREST_STAR_LABEL_DIRECTION = new Vector3(-0.565, 0, -0.825).normalize();
 // beyond this distance the labels of planets and AU rings would pile up
 export const MAX_LABEL_DISTANCE = 150;
 
 const AU_MARKS: readonly RingMark[] = [1, 2, 5, 10, 20, 30].map((radiusAu) => ({ radiusAu, text: `${radiusAu} AE` }));
 
-const LANDMARKS: readonly RingMark[] = [
-  { radiusAu: 4.2465 * LIGHT_YEAR_AU, text: 'Nächster Stern: 4,2 Lichtjahre' },
-  { radiusAu: 26700 * LIGHT_YEAR_AU, text: 'Zentrum der Milchstraße: 26 700 Lichtjahre' },
-  { radiusAu: 2.5e6 * LIGHT_YEAR_AU, text: 'Andromedagalaxie: 2,5 Mio. Lichtjahre' },
-  { radiusAu: 46.5e9 * LIGHT_YEAR_AU, text: 'Rand des beobachtbaren Universums: 46,5 Mrd. Lichtjahre' },
-];
+const NEAREST_STAR: RingMark = { radiusAu: 4.2465 * LIGHT_YEAR_AU, text: 'Nächster Stern: 4,2 Lichtjahre' };
 
 // circles around the Sun in the ecliptic
 export function createDistanceRings(
@@ -57,8 +52,8 @@ export function createDistanceRings(
     return { radiusAu, line, label, labelPositionAu: labelDirection.clone().multiplyScalar(radiusAu) };
   };
   const auRings = AU_MARKS.map((mark) => createRing(mark, AU_LABEL_DIRECTION));
-  const landmarkRings = LANDMARKS.map((mark) => createRing(mark, LANDMARK_LABEL_DIRECTION));
-  const allRings = [...auRings, ...landmarkRings];
+  const nearestStarRing = createRing(NEAREST_STAR, NEAREST_STAR_LABEL_DIRECTION);
+  const allRings = [...auRings, nearestStarRing];
 
   return {
     labels: allRings.map((ring) => ring.label),
@@ -68,11 +63,10 @@ export function createDistanceRings(
         line.visible = scale.flatness > 0.3;
         label.isVisible = scale.flatness > 0.6 && cameraDistance < MAX_LABEL_DISTANCE;
       }
-      // true distances would put the landmarks far out of reach
-      for (const { radiusAu, line, label } of landmarkRings) {
-        const isShown = scale.logAmount === 1 && cameraDistance > scale.distance(radiusAu) * LANDMARK_VIEW_RADII;
-        line.visible = label.isVisible = isShown;
-      }
+      // true distances would put it far out of reach
+      const { radiusAu, line, label } = nearestStarRing;
+      line.visible = label.isVisible =
+        scale.logAmount === 1 && cameraDistance > scale.distance(radiusAu) * NEAREST_STAR_VIEW_RADII;
       for (const { label, labelPositionAu } of allRings) {
         label.position.copy(scale.place(labelPositionAu)).sub(origin);
       }

@@ -7,6 +7,8 @@ export interface FocusTarget {
   readonly name: string;
   readonly color: string;
   readonly description: string;
+  // the smallest region it is shown in, however close the camera is; without it only the distance counts
+  readonly regionId?: string;
 }
 
 export interface Moment {
@@ -72,6 +74,13 @@ export interface RegionLink {
   readonly name: string;
   readonly levelId: string;
   readonly targetId?: string;
+}
+
+// something the search finds, a region or an object of any level
+export interface SearchEntry extends RegionLink {
+  readonly color?: string;
+  // the region it belongs to, empty for a region itself
+  readonly parentName: string;
 }
 
 export interface TimeRange {

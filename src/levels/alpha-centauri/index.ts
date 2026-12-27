@@ -9,7 +9,7 @@ import { ALPHA_CENTAURI_ID, SUN_ID } from '../milky-way/data/landmarks';
 import { createLandmarkMesh } from '../milky-way/objects/landmark-mesh';
 import { createLineMaterial } from '../shared/line-material';
 import { LIGHT_YEAR_AU } from '../shared/units';
-import { ALPHA_CENTAURI_REGION, HISTORIC_MOMENTS, PLANET, PROXIMA, STAR_A, STAR_B, type Member } from './data';
+import { ALPHA_CENTAURI_REGION, HISTORIC_MOMENTS, MEMBERS, PLANET, PROXIMA, STAR_A, STAR_B, type Member } from './data';
 import {
   PAIR_CLOSEST_MS,
   PAIR_PERIOD_MS,
@@ -33,8 +33,6 @@ const PLANET_ORBIT_MAX_DISTANCE = 3 * AU;
 // Kervella et al. 2017, relative to the Sun
 const PAIR_POSITION = fromGalactic(315.73979, -0.685575, 4.365218);
 const PROXIMA_POSITION = fromGalactic(313.9477, -1.932277, 4.242569).sub(PAIR_POSITION);
-
-const MEMBERS: readonly Member[] = [STAR_A, STAR_B, PROXIMA, PLANET];
 
 function findUpcomingMoments(timeMs: number): Moment[] {
   const halfTurns = Math.floor((timeMs - PAIR_CLOSEST_MS) / (PAIR_PERIOD_MS / 2)) + 1;

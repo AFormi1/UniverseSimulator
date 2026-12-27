@@ -1,5 +1,5 @@
 import brightStarsUrl from '../shared/bright-stars.json?url';
-import { fetchRows } from '../shared/fetch-rows';
+import { fetchRows } from '../shared/fetch-data';
 import type { CatalogPosition } from './coordinates';
 import globularClustersUrl from './data/globular-clusters.json?url';
 import openClustersUrl from './data/open-clusters.json?url';

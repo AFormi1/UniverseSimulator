@@ -1,6 +1,7 @@
 interface KeyboardActions {
   isBlocked(): boolean;
   togglePlay(): void;
+  openSearch(): void;
   zoom(factor: number): void;
   showOverview(): void;
   changeRate(step: number): void;
@@ -9,11 +10,17 @@ interface KeyboardActions {
 export function attachKeyboard(actions: KeyboardActions): void {
   addEventListener('keydown', (event) => {
     const tagName = (event.target as Element).tagName;
-    if (/INPUT|BUTTON/.test(tagName) || actions.isBlocked()) return;
+    const isBrowserShortcut = event.ctrlKey || event.metaKey || event.altKey;
+    if (isBrowserShortcut || /INPUT|BUTTON/.test(tagName) || actions.isBlocked()) return;
     switch (event.key) {
       case ' ':
         actions.togglePlay();
         event.preventDefault();
+        break;
+      case 's':
+        // otherwise the letter would end up in the search field
+        event.preventDefault();
+        actions.openSearch();
         break;
       case '+':
         actions.zoom(0.8);

@@ -57,6 +57,37 @@ export const CREDITS: readonly Credit[] = [
     remark: 'Version 1.1.3, Auswahl, umgerechnet. Studie: Pace 2025, arXiv 2411.07424.',
   },
   {
+    usedFor: 'Galaxien im nahen Universum',
+    source: {
+      text: '2MASS Redshift Survey, Huchra u. a. 2012, ApJS 199, 26, über NASA HEASARC',
+      url: 'https://heasarc.gsfc.nasa.gov/W3Browse/all/twomassrsc.html',
+    },
+    license: { text: 'Werk der US-Regierung', url: 'https://www.usa.gov/government-works' },
+    remark:
+      'Umgerechnet in Orte. This research has made use of data and/or software provided by the High Energy Astrophysics Science Archive Research Center (HEASARC), which is a service of the Astrophysics Science Division at NASA/GSFC.',
+  },
+  {
+    usedFor: 'Entfernungen von Galaxien',
+    source: {
+      text: 'R. B. Tully u. a. 2023, „Cosmicflows-4“, ApJ 944, 94',
+      url: 'https://doi.org/10.3847/1538-4357/ac94d8',
+    },
+    license: CC_BY,
+    remark: 'Mit den Rotverschiebungen verrechnet. Tabellen über VizieR, CDS, Straßburg (DOI 10.26093/cds/vizier).',
+  },
+  {
+    usedFor: 'Laniakea',
+    source: { text: 'R. B. Tully u. a. 2014, Nature 513, 71', url: 'https://arxiv.org/abs/1409.0880' },
+    remark: 'Nur Mitte und Größe. Form und Linien sind von uns.',
+  },
+  {
+    usedFor: 'Galaxien im kosmischen Netz',
+    source: { text: 'Sloan Digital Sky Survey (SDSS), Data Release 18', url: 'https://www.sdss.org' },
+    license: licenseText('sdss.txt', 'Gemeinfrei, mit Danksagung'),
+    remark:
+      'Auswahl, umgerechnet in Orte. Die violetten Teile sind gedrehte Kopien und keine Messung. Funding for the SDSS and SDSS-II has been provided by the Alfred P. Sloan Foundation, the Participating Institutions, the National Science Foundation, the U.S. Department of Energy, the National Aeronautics and Space Administration, the Japanese Monbukagakusho, the Max Planck Society, and the Higher Education Funding Council for England.',
+  },
+  {
     usedFor: 'Alpha Centauri',
     source: { text: 'Akeson u. a. 2021', url: 'https://arxiv.org/abs/2104.10086' },
     remark: 'Bahn von A und B. Ort von Proxima: Kervella u. a. 2017, arXiv 1611.03495. Nur Messwerte.',

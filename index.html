@@ -13,6 +13,7 @@
   <h1></h1>
   <div class="seg pan" id="scale" role="group" aria-label="Maßstab"></div>
   <div class="seg pan" id="dim" role="group" aria-label="Ansicht"><button data-v="3">3D</button><button data-v="2">2D</button></div>
+  <button id="search-open" class="pan" aria-label="Suchen" title="Suchen (Taste S)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
   <button id="music" class="pan" aria-label="Musik" aria-pressed="true" title="Musik ein oder aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg></button>
   <button id="about" class="pan" aria-label="Quellen und Lizenzen" title="Quellen &amp; Lizenzen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/></svg></button>
 </header>
@@ -51,6 +52,10 @@
   <h3 class="calendar-only">Als Nächstes am Himmel</h3><div id="next"></div>
   <h3>Große Momente</h3><div id="past"></div>
   <p id="note"></p>
+</dialog>
+<dialog id="search" class="pan">
+  <form><input id="search-input" type="search" placeholder="Planet, Stern, Galaxie …" aria-label="Suchen" autocomplete="off" enterkeyhint="go"></form><button class="x" id="search-close" aria-label="Schließen">×</button>
+  <div id="search-results"></div>
 </dialog>
 <dialog id="credits" class="pan">
   <h2>Quellen &amp; Lizenzen</h2><button class="x" id="credits-close" aria-label="Schließen">×</button>

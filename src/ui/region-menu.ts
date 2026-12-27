@@ -1,5 +1,4 @@
 import type { RegionLink } from '../engine/level';
-import type { AppState } from '../engine/state';
 import { onButtonPick, onClick, query } from './dom';
 
 interface RegionMenuOptions {
@@ -10,12 +9,12 @@ interface RegionMenuOptions {
 // not a select element: picking the current region again has to work too
 export function createRegionMenu(options: RegionMenuOptions): {
   // the name stands for a region without an entry of its own
-  refresh(state: AppState, regionName: string): void;
+  refresh(regionId: string, regionName: string, shownTargetId: string | null): void;
 } {
   const toggle = query('#region-toggle');
   const menu = query('#region-menu');
   menu.innerHTML = options.regionLinks
-    .map((region) => `<button role="menuitemradio" data-v="${region.id}">${region.name}</button>`)
+    .map(({ id, name }, index) => `<button role="menuitemradio" data-v="${id}">#${index + 1} ${name}</button>`)
     .join('');
 
   const setOpen = (isOpen: boolean): void => {
@@ -37,9 +36,9 @@ export function createRegionMenu(options: RegionMenuOptions): {
   });
 
   return {
-    refresh({ focusId, isTargetFocused, regionId }, regionName) {
+    refresh(regionId, regionName, shownTargetId) {
       const current =
-        options.regionLinks.find(({ targetId }) => isTargetFocused && targetId === focusId) ??
+        options.regionLinks.find(({ targetId }) => targetId !== undefined && targetId === shownTargetId) ??
         options.regionLinks.find(({ id }) => id === regionId);
       query('#region-toggle span').textContent = current?.name ?? regionName;
       for (const button of menu.querySelectorAll('button')) {

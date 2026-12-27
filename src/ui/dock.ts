@@ -20,7 +20,7 @@ interface DockOptions {
 
 export interface Dock {
   showLevel(level: Level): void;
-  refresh(state: AppState): void;
+  refresh(state: AppState, isAtTarget: boolean): void;
   showTime(timeMs: number): void;
 }
 
@@ -76,11 +76,12 @@ export function createDock(options: DockOptions): Dock {
       // real time only makes sense where something moves within minutes
       query('#now').hidden = !timeline.hasCalendar;
     },
-    refresh(state) {
+    refresh(state, isAtTarget) {
       markPressed('#chips', state.isTargetFocused ? state.focusId : '');
       const isEverythingShown = !state.isTargetFocused && state.regionId === options.outermostRegionId;
       query('#all').setAttribute('aria-pressed', String(isEverythingShown));
-      regionMenu.refresh(state, regions.find(({ id }) => id === state.regionId)?.name ?? '');
+      const regionName = regions.find(({ id }) => id === state.regionId)?.name ?? '';
+      regionMenu.refresh(state.regionId, regionName, isAtTarget ? state.focusId : null);
       query('#play path').setAttribute('d', state.isPlaying ? PAUSE_ICON : PLAY_ICON);
       rateSlider.value = String(state.rateIndex);
       query('#spd label').textContent = describeRate(timeline, state.rateIndex);

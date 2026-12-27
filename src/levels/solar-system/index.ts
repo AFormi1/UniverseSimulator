@@ -325,7 +325,7 @@ export function createSolarSystem(): Level {
       distanceRings.update(frame.origin, frame.cameraDistance);
     },
 
-    moodOf: (id, regionId) => moodFor(id === null ? null : findState(states, id).body, regionId),
+    moodOf: (id) => moodFor(id === null ? null : findState(states, id).body),
     factsOf: (id, timeMs) => describeBody(states, id, timeMs),
     shortcutOf: (id, timeMs) => findClosestApproach(findState(states, id).body, timeMs),
   };

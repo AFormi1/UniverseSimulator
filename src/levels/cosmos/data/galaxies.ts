@@ -15,19 +15,21 @@ export interface SpiralDisc {
   readonly bulgeRadius: number;
 }
 
-export interface Galaxy extends Landmark {
+export interface CosmosTarget extends Landmark {
   // the galaxy it belongs to
   readonly hostId?: string;
   readonly disc?: SpiralDisc;
-  // the picture comes from the Milky Way level
-  readonly isDrawnByMilkyWay?: boolean;
+  // the picture comes from the Milky Way level or the catalogue of galaxies
+  readonly isDrawnElsewhere?: boolean;
+  // how far away the camera looks at it, in radii, instead of the usual distance
+  readonly closeUpRadii?: number;
 }
 
-const MAGELLANIC_CLOUDS: readonly Galaxy[] = LANDMARKS.filter(({ id }) => id === 'LMC' || id === 'SMC').map(
-  (landmark) => ({ ...landmark, hostId: MILKY_WAY_ID, isDrawnByMilkyWay: true }),
+const MAGELLANIC_CLOUDS: readonly CosmosTarget[] = LANDMARKS.filter(({ id }) => id === 'LMC' || id === 'SMC').map(
+  (landmark) => ({ ...landmark, hostId: MILKY_WAY_ID, isDrawnElsewhere: true }),
 );
 
-export const GALAXIES: readonly Galaxy[] = [
+export const GALAXIES: readonly CosmosTarget[] = [
   {
     id: MILKY_WAY_ID, name: 'Milchstraße', color: '#ffe2b0', look: 'elliptical', galactic: [0, 0, 0], radius: 52000,
     description: 'Unsere Heimat. Zoome hinein, dann geht es zurück zur Sonne.',
@@ -35,7 +37,7 @@ export const GALAXIES: readonly Galaxy[] = [
       { label: 'Durchmesser', value: 'rund 100 000 Lichtjahre' },
       { label: 'Sterne', value: '100 bis 400 Mrd.' },
     ],
-    isDrawnByMilkyWay: true,
+    isDrawnElsewhere: true,
   },
   {
     id: ANDROMEDA_ID, name: 'Andromedagalaxie', color: '#ffe0b8', look: 'elliptical', galactic: [121.174, -21.573, 2.5e6],

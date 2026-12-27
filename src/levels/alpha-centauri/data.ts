@@ -56,6 +56,8 @@ export const PLANET: Member = {
   ],
 };
 
+export const MEMBERS: readonly Member[] = [STAR_A, STAR_B, PROXIMA, PLANET];
+
 export const ALPHA_CENTAURI_REGION: Omit<Region, 'radius'> = {
   id: 'alpha-centauri',
   name: REGION_NAMES.alphaCentauri,
