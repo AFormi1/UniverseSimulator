@@ -49,6 +49,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`.
 - **Blick von innen** (`insideTargetId`): Kamera im Mittelpunkt, Körper ausgeblendet, Zoom ändert das Sichtfeld. Nur mit echten Abständen (Maßstab 1 oder 2), weil sonst die Richtungen nicht stimmen. Ohne „Mitdrehen“ stehen die Sterne fest, mit dreht sich der Himmel, höchstens 1 Stunde pro Sekunde.
 - **Orbits hängen am Zoom:** `orbitOpacity` blendet sie nah an einem Körper aus und wenn sie am Bildschirm winzig sind.
+- **Asteroidengürtel hängen am Zoom:** Von weitem sind nur die hellsten Punkte da, näher kommen schwache dazu. Ganz nah und ganz weit weg blendet der Shader `asteroid-belts.vert.glsl` alle aus.
 - **Oberflächenbilder** (`objects/surface-map.ts`) werden erst beim Heranzoomen geladen, bis dahin gilt das berechnete Muster im Shader.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
 - **Achsen:** Ekliptik ist die x-z-Ebene, y zeigt nach oben.
