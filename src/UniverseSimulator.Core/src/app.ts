@@ -4,6 +4,8 @@ import {
   FLAT_POLAR_ANGLE,
   OVERVIEW_AZIMUTH,
   OVERVIEW_POLAR_ANGLE,
+  type Ground,
+  type TurningTarget,
 } from './engine/camera-rig';
 import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
@@ -49,6 +51,9 @@ const HORIZON_VIEW_HEIGHT = 0.4;
 const ORBIT_LOOK_DIRECTION = new Vector3(0, -0.4, -1).normalize();
 // at true size the ground is so close to a satellite that this has to be drawn, in scene units
 const ORBIT_NEAR = 1e-6;
+// how far down the camera may go around a satellite and around a landing site
+const MAX_ORBIT_POLAR_ANGLE = 1.9;
+const MAX_GROUND_POLAR_ANGLE = 1.45;
 // next to a space probe the enlarged planets help to find the way, on board everything has its true size
 const FLIGHT_SCALE_MODES: Record<FlightView, number> = { outside: 1, onboard: 2 };
 // 1 hour per second, a faster turning sky is hard to watch
@@ -228,10 +233,13 @@ export function startApp(
         ? null
         : {
             name: findTarget(state.insideTargetId).name,
-            place: state.place,
+            place: findTarget(state.insideTargetId).isOnGround ? null : state.place,
             lookMode: state.lookMode,
-            canCorotate: level.rotationOf(state.insideTargetId) !== null,
-            hasSky: level.horizonOf(state.insideTargetId, state.place, state.timeMs) !== null,
+            canCorotate:
+              !findTarget(state.insideTargetId).isOnGround && level.rotationOf(state.insideTargetId) !== null,
+            hasSky:
+              !findTarget(state.insideTargetId).isOnGround &&
+              level.horizonOf(state.insideTargetId, state.place, state.timeMs) !== null,
             hasSkyMap: level.hasSkyMap,
             isSkyMapShown: state.isSkyMapShown,
           },
@@ -243,9 +251,9 @@ export function startApp(
   const poseInDimension = (pose: Pose): Pose =>
     state.dimension === 2 ? { distance: pose.distance, polarAngle: FLAT_POLAR_ANGLE, azimuth: 0 } : pose;
 
-  function flyTo(pose: Pose, onLanded?: () => void, detour = 0): void {
+  function flyTo(pose: Pose, onLanded?: () => void): void {
     approach = null;
-    rig.flyTo(poseInDimension(pose), onLanded, detour);
+    rig.flyTo(poseInDimension(pose), onLanded);
   }
 
   // resolves on landing
@@ -282,15 +290,15 @@ export function startApp(
 
   function enterViewpoint(targetId: string): void {
     outsideView = { scaleMode: state.scaleMode, dimension: state.dimension };
-    const { isInLowOrbit } = findTarget(targetId);
-    const scaleMode = isInLowOrbit ? HORIZON_SCALE_MODE : state.scaleMode || VIEWPOINT_SCALE_MODE;
+    const { isInLowOrbit, isOnGround } = findTarget(targetId);
+    const scaleMode = isInLowOrbit || isOnGround ? HORIZON_SCALE_MODE : state.scaleMode || VIEWPOINT_SCALE_MODE;
     showInstantly({ scaleMode, dimension: 3 });
     state.insideTargetId = targetId;
     state.card = null;
     const lookDirection = initialLookDirection(targetId);
     rig.enterInside(lookDirection, isInLowOrbit ? ORBIT_NEAR : undefined);
-    if (isInLowOrbit) {
-      state.lookMode = 'body';
+    if (isInLowOrbit || isOnGround) {
+      state.lookMode = isOnGround ? 'horizon' : 'body';
       rig.setLookFrame(lookFrame());
       rig.setLookDirection(lookDirection);
     }
@@ -300,7 +308,9 @@ export function startApp(
 
   // relative to what the view turns with
   function initialLookDirection(targetId: string): Vector3 {
-    if (findTarget(targetId).isInLowOrbit) return ORBIT_LOOK_DIRECTION;
+    const { isInLowOrbit, isOnGround } = findTarget(targetId);
+    if (isInLowOrbit) return ORBIT_LOOK_DIRECTION;
+    if (isOnGround && level.firstLookFrom) return level.firstLookFrom(targetId);
     const direction = level.anchorOf(level.homeTargetId, 0).clone().sub(level.anchorOf(targetId, 0));
     return direction.lengthSq() ? direction.normalize() : new Vector3(1, 0, 0);
   }
@@ -414,7 +424,9 @@ export function startApp(
     limitRateFor(targetId);
     // comes in from the far side, so that the view already points to the middle of the level
     const { x, y, z } = initialLookDirection(targetId);
-    const pose = { distance: level.radiusOf(targetId) * 1.05, polarAngle: Math.acos(-y), azimuth: Math.atan2(-x, -z) };
+    const maxPolarAngle = findTarget(targetId).isOnGround ? MAX_GROUND_POLAR_ANGLE : Math.PI;
+    const polarAngle = Math.min(maxPolarAngle, Math.acos(-y));
+    const pose = { distance: level.radiusOf(targetId) * 1.05, polarAngle, azimuth: Math.atan2(-x, -z) };
     flyTo(pose, () => enterViewpoint(targetId));
     refresh();
   }
@@ -423,11 +435,12 @@ export function startApp(
     if (state.insideTargetId !== null) goTo(state.insideTargetId, { card: true });
   }
 
-  // seen from above in 2D nothing gets in the way of the camera
-  function turningView(): { id: string; rotation: Quaternion } | null {
-    if (rig.isInside || state.dimension === 2) return null;
-    const rotation = level.turningViewOf?.(state.focusId, rig.distance);
-    return rotation ? { id: state.focusId, rotation } : null;
+  function turningView(): TurningTarget | null {
+    const { id, isOnGround } = findTarget(state.focusId);
+    // in 2D a landing site is seen from straight above, the other targets from the north
+    if (rig.isInside || (state.dimension === 2 && !isOnGround)) return null;
+    const rotation = level.turningViewOf?.(id, rig.distance);
+    return rotation ? { id, rotation, maxPolarAngle: isOnGround ? MAX_GROUND_POLAR_ANGLE : MAX_ORBIT_POLAR_ANGLE } : null;
   }
 
   function lookFrame(): Quaternion | null {
@@ -459,9 +472,16 @@ export function startApp(
     showToast(`Tempo auf ${level.timeline.rates[maxIndex].label} pro Sekunde gesenkt`);
   }
 
-  // a satellite would race around its planet, and the view with it
+  const isTurning = ({ isInLowOrbit, isOnGround }: FocusTarget): boolean => !!(isInLowOrbit || isOnGround);
+
+  function groundBelow(): Ground | null {
+    const { parentId } = findTarget(state.focusId);
+    return parentId === undefined ? null : { center: level.anchorOf(parentId, 0), radius: level.radiusOf(parentId) };
+  }
+
+  // the view would race around the planet together with the target
   function limitRateFor(targetId: string): void {
-    if (findTarget(targetId).isInLowOrbit) limitRate(level.rateIndexFor(targetId));
+    if (isTurning(findTarget(targetId))) limitRate(level.rateIndexFor(targetId));
   }
 
   function flyToRegion(regionId: string): void {
@@ -779,7 +799,6 @@ export function startApp(
     if (findTarget(targetId).needsDefaultScale && state.scaleMode !== DEFAULT_SCALE_MODE) {
       showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
     }
-    const previousFocus = findTarget(state.focusId);
     state.focusId = targetId;
     state.isTargetFocused = true;
     state.card = 'target';
@@ -787,10 +806,7 @@ export function startApp(
     level.updatePositions(state.timeMs);
     state.regionId = regionIdOf(targetId);
     limitRateFor(targetId);
-    // the straight way from one satellite to another may lead through their planet
-    const isBetweenSatellites = previousFocus.isInLowOrbit && findTarget(targetId).isInLowOrbit;
-    const detour = isBetweenSatellites ? level.anchorOf(previousFocus.id, 0).distanceTo(level.anchorOf(targetId, 0)) : 0;
-    flyTo(targetPose(targetId), undefined, detour);
+    flyTo(targetPose(targetId));
     refresh();
   }
 
@@ -947,7 +963,8 @@ export function startApp(
     rig.advanceTransition(nowMs);
     level.updatePositions(state.timeMs);
     const wasFlying = rig.isFlying;
-    rig.follow(focusAnchor(), deltaSeconds);
+    const ground = groundBelow();
+    rig.follow(focusAnchor(), deltaSeconds, ground);
     hasLanded = wasFlying && !rig.isFlying;
     const minDistance = rig.isFlying ? 1e-12 : level.radiusOf(state.focusId) * 1.5;
     const flight = flightPlayer.state;
@@ -955,7 +972,7 @@ export function startApp(
     const frameOfView = probeLookFrame ?? lookFrame();
     if (frameOfView) rig.updateLookFrame(frameOfView);
     rig.turnWith(turningView(), deltaSeconds);
-    rig.update(deltaSeconds, minDistance, level.maxDistance);
+    rig.update(deltaSeconds, minDistance, level.maxDistance, ground);
     dissolve.followZoom(rig.distance);
     followRegion();
     sharedUniforms.time.value = (nowMs / 1e3) % 1e4;

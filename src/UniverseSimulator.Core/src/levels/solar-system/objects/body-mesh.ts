@@ -9,7 +9,8 @@ import {
 } from 'three';
 import { addObject, createMaterial } from '../../../engine/materials';
 import noise from '../../../engine/shaders/noise.glsl?raw';
-import type { CelestialBody, Surface } from '../data/bodies';
+import { EARTH_ID, type CelestialBody, type Surface } from '../data/bodies';
+import { SITES } from '../data/sites';
 import fragmentShader from '../shaders/body.frag.glsl?raw';
 import vertexShader from '../shaders/surface.vert.glsl?raw';
 import dayTextureUrl from '../textures/earth-day.jpg';
@@ -18,12 +19,14 @@ import { loadTexture } from './surface-map';
 
 export type BodyMesh = Mesh<SphereGeometry, ShaderMaterial>;
 
+const FINE_BODY_IDS: ReadonlySet<string> = new Set([EARTH_ID, ...SITES.map(({ parentId }) => parentId)]);
+
 const SHADER_KIND: Record<Surface, number> = { rock: 0, bands: 1, gas: 2, earth: 3, star: 4 };
 
 export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (body: CelestialBody) => BodyMesh {
   const dayTexture = loadTexture(dayTextureUrl);
   const nightTexture = loadTexture(nightTextureUrl);
-  // satellites come so close to the Earth that its horizon would have corners
+  // from as close as satellites and landing sites the horizon would have corners
   const fineSphere = new SphereGeometry(1, 256, 128);
   return (body) => {
     const [a, b, c] = body.palette.map((color) => new Color().setStyle(color, LinearSRGBColorSpace));
@@ -41,10 +44,12 @@ export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (bo
       ring: { value: Number(!!body.hasRings) },
       tx: { value: dayTexture },
       tn: { value: nightTexture },
+      // light at night, for looking at a landing site
+      lamp: { value: 0 },
       // photo of the surface and how much of it covers the generated pattern
       map: { value: null },
       mapAmount: { value: 0 },
     });
-    return addObject(scene, new Mesh(body.surface === 'earth' ? fineSphere : sphere, material));
+    return addObject(scene, new Mesh(FINE_BODY_IDS.has(body.id) ? fineSphere : sphere, material));
   };
 }

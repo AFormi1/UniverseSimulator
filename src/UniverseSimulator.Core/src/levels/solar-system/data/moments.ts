@@ -8,7 +8,7 @@ const moment = (date: string, title: string, targetId: string): Moment => ({
 
 export const HISTORIC_MOMENTS: readonly Moment[] = [
   moment('1781-03-13T22:00Z', 'Herschel entdeckt den Uranus', 'Uranus'),
-  moment('1969-07-20T20:17Z', 'Apollo 11 landet auf dem Mond', 'Moon'),
+  moment('1969-07-20T20:17Z', 'Apollo 11 landet auf dem Mond', 'Apollo11'),
   moment('1977-08-20T14:29Z', 'Voyager 2 startet zu den Riesenplaneten', ''),
   moment('1986-02-09T11:00Z', 'Halley im sonnennächsten Punkt', 'Halley'),
   moment('1990-04-24T12:33Z', 'Hubble startet ins All', 'Hubble'),

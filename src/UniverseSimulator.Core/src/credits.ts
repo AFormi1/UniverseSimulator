@@ -131,6 +131,12 @@ export const CREDITS: readonly Credit[] = [
       'Mittelwerte aus den Positionen vom 18. bis 28. Dezember 2026. Größen und weitere Zahlen: NASA (nasa.gov, science.nasa.gov). Texte und Aussehen sind von uns.',
   },
   {
+    usedFor: 'Landestellen auf Mond und Mars',
+    source: { text: 'Wikipedia (englisch), Artikel der einzelnen Missionen', url: 'https://en.wikipedia.org' },
+    remark:
+      'Nur Messwerte: Koordinaten, Daten, Zeiten und Strecken, gerundet. Apollo-Koordinaten verglichen mit NASA NSSDC (nssdc.gsfc.nasa.gov). Texte und Aussehen sind von uns.',
+  },
+  {
     usedFor: '3D-Darstellung',
     source: { text: 'three.js', url: 'https://threejs.org' },
     license: licenseText('three.txt', 'MIT-Lizenz'),

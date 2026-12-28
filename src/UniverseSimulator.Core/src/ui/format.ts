@@ -3,6 +3,12 @@ const LOCALE = 'de-AT';
 export const formatNumber = (value: number, digits = 0): string =>
   value.toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: digits });
 
+const formatDegrees = (degrees: number, digits: number): string => `${formatNumber(Math.abs(degrees), digits)}°`;
+
+export const formatCoordinates = (place: { latitudeDeg: number; longitudeDeg: number }, digits: number): string =>
+  `${formatDegrees(place.latitudeDeg, digits)} ${place.latitudeDeg < 0 ? 'S' : 'N'}, ` +
+  `${formatDegrees(place.longitudeDeg, digits)} ${place.longitudeDeg < 0 ? 'W' : 'O'}`;
+
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.round(totalSeconds);
   if (seconds < 60) return `${seconds} s`;

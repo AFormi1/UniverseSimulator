@@ -2,10 +2,11 @@ import { Body, Elongation, SearchRelativeLongitude } from 'astronomy-engine';
 import type { Vector3 } from 'three';
 import type { Fact, TimeShortcut } from '../../engine/level';
 import { DAY_MS } from '../../engine/math';
-import { formatDate, formatDuration, formatNumber } from '../../ui/format';
+import { formatCoordinates, formatDate, formatDuration, formatNumber } from '../../ui/format';
 import { findState, type BodyState } from './body-state';
 import { EARTH_ID, SUN_ID, type CelestialBody } from './data/bodies';
 import { isInOrbit, type Satellite } from './data/satellites';
+import type { Site } from './data/sites';
 import { AU_KM, heliocentricPosition, LIGHT_SECONDS_PER_AU } from './ephemeris';
 import { positionAt, type TrajectoryPoint } from './trajectory';
 
@@ -91,6 +92,16 @@ export const launchShortcut = (satellite: Satellite, timeMs: number): TimeShortc
   isInOrbit(satellite, timeMs)
     ? null
     : { label: `Zum Start am ${formatDate(satellite.launchMs)}`, timeMs: satellite.launchMs };
+
+export const describeSite = ({ landingMs, facts, ...place }: Site, timeMs: number): Fact[] => [
+  ...(timeMs < landingMs ? [{ label: 'Zu dieser Zeit', value: 'noch nicht gelandet' }] : []),
+  { label: 'Landung', value: formatDate(landingMs) },
+  { label: 'Koordinaten', value: formatCoordinates(place, 2) },
+  ...facts,
+];
+
+export const landingShortcut = ({ landingMs }: Site, timeMs: number): TimeShortcut | null =>
+  timeMs < landingMs ? { label: `Zur Landung am ${formatDate(landingMs)}`, timeMs: landingMs } : null;
 
 // the search is expensive, so its result is kept until the time leaves its range
 export function createClosestApproachFinder(

@@ -9,6 +9,7 @@ import type { DisplayScale } from '../display-scale';
 import { AU_KM, toEcliptic } from '../ephemeris';
 import fragmentShader from '../shaders/orbit.frag.glsl?raw';
 import vertexShader from '../shaders/satellite-orbit.vert.glsl?raw';
+import type { Companion } from './companion';
 import { createSatelliteModel } from './satellite-model';
 
 const SEGMENTS = 256;
@@ -27,13 +28,9 @@ export interface SatelliteView {
   readonly isShown: boolean;
 }
 
-export interface SatelliteScene {
+// its x axis points to the right and -z along the flight
+export interface SatelliteScene extends Companion {
   readonly satellite: Satellite;
-  readonly label: LevelLabel;
-  readonly position: Vector3;
-  // x points to the right, y away from the planet and -z along the flight
-  readonly rotation: Quaternion;
-  radius(): number;
   updatePosition(timeMs: number, planet: BodyState): void;
   update(frame: LevelFrame, view: SatelliteView): void;
 }
@@ -104,9 +101,12 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
 
   return {
     satellite,
+    parentId: satellite.parentId,
     label,
     position,
     rotation,
+    // above and behind it
+    pose: { radii: 6, polarAngle: 1.15, azimuth: 0.6 },
     radius,
     updatePosition(timeMs, planet) {
       const days = (timeMs - SATELLITE_EPOCH_MS) / DAY_MS;

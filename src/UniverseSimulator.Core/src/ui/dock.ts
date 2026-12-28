@@ -52,13 +52,13 @@ export function createDock(options: DockOptions): Dock {
   onClick('#faster', () => options.changeRate(1));
   onClick('#date', () => options.openTimeDialog());
 
-  // only what belongs to the shown region
+  // only what belongs to the shown region, without the many landing sites
   function showChips(regionId: string): void {
     if (regionId === chipsRegionId) return;
     chipsRegionId = regionId;
     scrolledToChip = undefined;
     chips.innerHTML = level.targets
-      .filter((target) => !target.isOnlyInFlight && (target.regionId ?? level.homeRegionId) === regionId)
+      .filter((target) => !target.isOnlyInFlight && !target.isOnGround && (target.regionId ?? level.homeRegionId) === regionId)
       .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
       .join('');
     chips.scrollLeft = 0;

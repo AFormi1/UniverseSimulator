@@ -19,6 +19,10 @@ export interface FocusTarget {
   readonly needsDefaultScale?: boolean;
   // a satellite so fast and so close to its planet that the view has to turn with it
   readonly isInLowOrbit?: boolean;
+  // a landing site: it turns with the ground, and the view with it
+  readonly isOnGround?: boolean;
+  // what it circles or stands on
+  readonly parentId?: string;
   // a space probe, which is not there otherwise
   readonly isOnlyInFlight?: boolean;
 }
@@ -189,8 +193,10 @@ export interface Level {
   radiusOf(targetId: string): number;
   // null when the rotation is not known
   rotationOf(targetId: string): Quaternion | null;
-  // What the camera turns with while it circles a target this closely, null for the fixed stars: x points to the right,
-  // y away from the planet and -z along the flight. Only in levels with satellites.
+  // where to look first from a landing site, relative to its ground; only in levels with some
+  firstLookFrom?(targetId: string): Vector3;
+  // What the camera turns with while it circles a target this closely, null for the fixed stars. y points away from the
+  // planet, -z along the flight of a satellite and to the north at a landing site. Only in levels with one of them.
   turningViewOf?(targetId: string, cameraDistance: number): Quaternion | null;
   // turns directions at the place, with x to the east and y up, into the scene; null where there is no such view
   horizonOf(targetId: string, place: Place, timeMs: number): Quaternion | null;

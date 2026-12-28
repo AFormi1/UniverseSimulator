@@ -38,6 +38,14 @@ const JOURNEY_PLANS: readonly JourneyPlan[] = [
     ),
   },
   {
+    name: 'Spuren der Menschen',
+    description: 'Von der ISS zu den Fußspuren auf dem Mond und weiter zu den Rovern auf dem Mars.',
+    stopKeys: [
+      'Earth', 'ISS', 'Hubble', 'Moon', 'Apollo11', 'Apollo17', 'Lunokhod1', 'Change4', 'Mars', 'Viking1', 'Opportunity',
+      'Curiosity', 'Perseverance',
+    ].map((id) => `solar-system/${id}`),
+  },
+  {
     name: 'Leben und Tod der Sterne',
     description: 'Von der Sternfabrik über sterbende Riesen bis zu dem, was übrig bleibt.',
     stopKeys: ['M42', 'M45', 'Betelgeuse', 'Helix', 'M57', 'CasA', 'M1', 'VelaPulsar', 'CygX1'].map(

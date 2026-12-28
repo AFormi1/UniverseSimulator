@@ -4,7 +4,7 @@ varying vec2 u;
 uniform vec3 a, b, c, sun, ls;
 uniform float s, kind, cap, spot, ring, time;
 uniform sampler2D tx, tn, map;
-uniform float mapAmount;
+uniform float mapAmount, lamp;
 
 void main() {
   vec3 N = normalize(n), W = normalize(w), p = q * s, col;
@@ -46,7 +46,7 @@ void main() {
     if (kind < .5) photo *= .8 + .4 * fbm(q * 45.);
     col = mix(col, photo, mapAmount);
   }
-  float l = smoothstep(-.08, .95, d) * 1.15 + .018;
+  float l = max(smoothstep(-.08, .95, d) * 1.15 + .018, lamp);
   // shadow of the rings on the planet
   if (ring > .5 && abs(ls.y) > .001) {
     float k = -q.y / ls.y;

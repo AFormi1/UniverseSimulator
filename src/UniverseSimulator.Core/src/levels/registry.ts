@@ -33,9 +33,10 @@ export const REGION_LINKS: readonly RegionLink[] = [
 
 // Everything that can be opened, from near to far. The levels themselves are not needed for that, only their lists.
 export async function loadSearchEntries(): Promise<SearchEntry[]> {
-  const [{ BODIES }, { SATELLITES }, { ZONES }, { MEMBERS }, { LANDMARKS }, { COSMOS_TARGETS }, { COSMOS_REGIONS }] = await Promise.all([
+  const [{ BODIES }, { SATELLITES }, { SITES }, { ZONES }, { MEMBERS }, { LANDMARKS }, { COSMOS_TARGETS }, { COSMOS_REGIONS }] = await Promise.all([
     import('./solar-system/data/bodies'),
     import('./solar-system/data/satellites'),
+    import('./solar-system/data/sites'),
     import('./solar-system/data/zones'),
     import('./alpha-centauri/data'),
     import('./milky-way/data/landmarks'),
@@ -50,7 +51,7 @@ export async function loadSearchEntries(): Promise<SearchEntry[]> {
   const entries = [
     // links to a target are left to its level, which also knows its colour and region
     ...REGION_LINKS.filter(({ targetId }) => !targetId).map((link) => ({ ...link, parentName: '' })),
-    ...listTargets('solar-system', [...BODIES, ...SATELLITES, ...ZONES], REGION_NAMES.solarSystem),
+    ...listTargets('solar-system', [...BODIES, ...SATELLITES, ...SITES, ...ZONES], REGION_NAMES.solarSystem),
     ...listTargets('alpha-centauri', MEMBERS, REGION_NAMES.alphaCentauri),
     ...listTargets('milky-way', LANDMARKS, REGION_NAMES.milkyWay),
     ...listTargets('cosmos', COSMOS_TARGETS, REGION_NAMES.localGroup),
