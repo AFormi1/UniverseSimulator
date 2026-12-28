@@ -2,10 +2,14 @@ import { MathUtils, PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'th
 import type { Pose, Transition } from './level';
 import { DEG_TO_RAD, mix } from './math';
 import { prefersReducedMotion } from './motion';
+import { createZoomPath } from './zoom-path';
 
 const FIELD_OF_VIEW = 45;
 const HALF_FIELD_TANGENT = Math.tan((FIELD_OF_VIEW / 2) * DEG_TO_RAD);
 const FLIGHT_SECONDS = 1.5;
+// of a journey, in lengths of a zoom path per second
+const TRAVEL_SPEED = 1.6;
+const MIN_TRAVEL_SECONDS = 2;
 const TRANSITION_MS = 1100;
 // how fast the camera gets upright again, per second
 const UPRIGHT_RATE = 2;
@@ -27,10 +31,33 @@ const FAR_SHARE = 20;
 
 const shortestTurn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+const smootherstep = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+
+// a part of a trip, which keeps its speed where another part comes before or after it
+export interface TravelLeg {
+  readonly isFirst: boolean;
+  readonly isLast: boolean;
+}
+
+// at the ends that are not eased the speed is the average one
+function easeLeg({ isFirst, isLast }: TravelLeg): (t: number) => number {
+  if (isFirst && isLast) return smootherstep;
+  if (isFirst) return (t) => t * t * (2 - t);
+  if (isLast) return (t) => 1 - (1 - t) * (1 - t) * (1 + t);
+  return (t) => t;
+}
+
+// what of a flight differs between a short one and a trip
+interface FlightPath {
+  readonly seconds: number;
+  ease(progress: number): number;
+  at(eased: number): { moved: number; distance: number };
+}
+
 interface Flight extends Pose {
   progress: number;
+  readonly path: FlightPath;
   readonly fromCenter: Vector3;
-  readonly fromDistance: number;
   readonly fromPolarAngle: number;
   readonly fromAzimuth: number;
   readonly fromPan: Vector3;
@@ -84,7 +111,11 @@ export class CameraRig {
   }
 
   set viewRadius(radius: number) {
-    this.distance = radius / HALF_FIELD_TANGENT;
+    this.distance = this.distanceFor(radius);
+  }
+
+  distanceFor(viewRadius: number): number {
+    return viewRadius / HALF_FIELD_TANGENT;
   }
 
   get isInside(): boolean {
@@ -152,14 +183,47 @@ export class CameraRig {
 
   // onLanded is only called when the flight is not interrupted
   flyTo(pose: Pose, onLanded?: () => void): void {
+    const fromLog = Math.log(this.distance);
+    const toLog = Math.log(pose.distance);
+    const path: FlightPath = {
+      seconds: FLIGHT_SECONDS,
+      ease: smootherstep,
+      at: (eased) => ({ moved: eased, distance: Math.exp(mix(fromLog, toLog, eased)) }),
+    };
+    this.startFlight(pose, path, onLanded);
+  }
+
+  // Like a flight, but made to be watched: it takes its time and zooms out on the way if the target is far away.
+  travelTo(pose: Pose, focusPosition: Vector3, leg: TravelLeg, onLanded: () => void): void {
+    this.center.add(this.pan);
+    this.pan.set(0, 0, 0);
+    const heightPerDistance = 2 * HALF_FIELD_TANGENT;
+    const zoomPath = createZoomPath(
+      this.center.distanceTo(focusPosition),
+      this.distance * heightPerDistance,
+      pose.distance * heightPerDistance,
+    );
+    const seconds = zoomPath.length / TRAVEL_SPEED;
+    const path: FlightPath = {
+      seconds: leg.isFirst && leg.isLast ? Math.max(MIN_TRAVEL_SECONDS, seconds) : seconds,
+      ease: easeLeg(leg),
+      at(eased) {
+        const { moved, viewHeight } = zoomPath.at(eased);
+        return { moved, distance: viewHeight / heightPerDistance };
+      },
+    };
+    this.startFlight(pose, path, onLanded);
+  }
+
+  private startFlight(pose: Pose, path: FlightPath, onLanded?: () => void): void {
     this.settling = null;
     this.flight = {
       distance: pose.distance,
       polarAngle: pose.polarAngle,
       azimuth: this.azimuth + shortestTurn(this.azimuth, pose.azimuth),
       progress: prefersReducedMotion ? 1 : 0,
+      path,
       fromCenter: this.center.clone(),
-      fromDistance: this.distance,
       fromPolarAngle: this.polarAngle,
       fromAzimuth: this.azimuth,
       fromPan: this.pan.clone(),
@@ -231,14 +295,17 @@ export class CameraRig {
   follow(focusPosition: Vector3, deltaSeconds: number): void {
     const flight = this.flight;
     if (flight) {
-      flight.progress = Math.min(1, flight.progress + deltaSeconds / FLIGHT_SECONDS);
+      const { path } = flight;
+      // a part of a trip may have no length at all
+      flight.progress = path.seconds ? Math.min(1, flight.progress + deltaSeconds / path.seconds) : 1;
       const t = flight.progress;
-      const eased = t * t * t * (t * (t * 6 - 15) + 10);
-      this.center.lerpVectors(flight.fromCenter, focusPosition, eased);
-      this.distance = Math.exp(mix(Math.log(flight.fromDistance), Math.log(flight.distance), eased));
+      const eased = path.ease(t);
+      const { moved, distance } = path.at(eased);
+      this.center.lerpVectors(flight.fromCenter, focusPosition, moved);
+      this.distance = distance;
       this.polarAngle = mix(flight.fromPolarAngle, flight.polarAngle, eased);
       this.azimuth = mix(flight.fromAzimuth, flight.azimuth, eased);
-      this.pan.copy(flight.fromPan).multiplyScalar(1 - eased);
+      this.pan.copy(flight.fromPan).multiplyScalar(1 - moved);
       if (t === 1) this.flight = null;
     } else {
       this.center.copy(focusPosition);

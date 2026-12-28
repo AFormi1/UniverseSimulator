@@ -51,6 +51,11 @@ export const CREDITS: readonly Credit[] = [
     remark: 'Messwerte aus den Tabellen 1 und 2, umgerechnet.',
   },
   {
+    usedFor: 'Supernova-Reste, Pulsare, planetarische Nebel und besondere Sterne',
+    source: { text: 'Wikipedia (englisch), Artikel der einzelnen Objekte', url: 'https://en.wikipedia.org' },
+    remark: 'Nur Messwerte: Orte, Entfernungen und Größen, gerundet. Texte und Aussehen sind von uns.',
+  },
+  {
     usedFor: 'Zwerggalaxien',
     source: { text: 'Local Volume Database von A. B. Pace', url: 'https://github.com/apace7/local_volume_database' },
     license: CC_0,

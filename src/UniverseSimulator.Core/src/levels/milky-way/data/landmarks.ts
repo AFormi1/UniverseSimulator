@@ -14,6 +14,9 @@ export const LANDMARK_LOOKS = {
   galaxy: 5,
   planet: 6,
   elliptical: 7,
+  'supernova-remnant': 8,
+  pulsar: 9,
+  'planetary-nebula': 10,
 } as const;
 
 export interface Landmark extends FocusTarget {
@@ -163,5 +166,167 @@ export const LANDMARKS: readonly Landmark[] = [
     id: 'SMC', name: 'Kleine Magellansche Wolke', color: '#a9bcf5', look: 'galaxy', galactic: [302.8, -44.3, 200000], radius: 4500,
     description: 'Die kleinere Begleiterin der Großen Magellanschen Wolke.',
     facts: [{ label: 'Sterne', value: 'einige Mrd.' }],
+  },
+  // new entries go to the end, the place in the list also shapes the picture
+  {
+    id: 'CasA', name: 'Cassiopeia A', color: '#ff9d7a', look: 'supernova-remnant', galactic: [111.74, -2.13, 11000], radius: 8,
+    description: 'Trümmer eines Sterns, der um 1680 am Himmel explodierte. Damals fiel das kaum jemandem auf.',
+    distanceText: 'rund 11 000 Lichtjahre',
+    facts: [{ label: 'Durchmesser', value: 'rund 16 Lichtjahre' }],
+  },
+  {
+    id: 'Tycho', name: 'Tychos Supernova', color: '#ffb37a', look: 'supernova-remnant', galactic: [120.09, 1.42, 8900], radius: 10,
+    description: '1572 leuchtete hier plötzlich ein „neuer Stern“ auf. Tycho Brahe zeigte, dass sich auch der Himmel verändert.',
+    distanceText: 'rund 8 000 bis 10 000 Lichtjahre',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 20 Lichtjahre' },
+      { label: 'Explosion gesehen', value: '1572' },
+    ],
+  },
+  {
+    id: 'KeplerSN', name: 'Keplers Supernova', color: '#ff8f8a', look: 'supernova-remnant', galactic: [4.53, 6.82, 17000], radius: 8.5,
+    description: 'Die letzte Supernova der Milchstraße, die Menschen mit freiem Auge gesehen haben. Johannes Kepler beobachtete sie 1604.',
+    distanceText: 'höchstens 20 000 Lichtjahre',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 17 Lichtjahre' },
+      { label: 'Explosion gesehen', value: '1604' },
+    ],
+  },
+  {
+    id: 'VelaSNR', name: 'Vela-Supernovarest', color: '#8fc8ff', look: 'supernova-remnant', galactic: [263.9, -3.3, 936], radius: 65,
+    description: 'Eine riesige, zerfaserte Gasblase ganz in unserer Nähe. Am Himmel ist sie 16-mal so breit wie der Vollmond.',
+    distanceText: 'rund 900 Lichtjahre',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 130 Lichtjahre' },
+      { label: 'Alter', value: 'rund 11 000 Jahre' },
+    ],
+  },
+  {
+    id: 'CygnusLoop', name: 'Cygnusbogen', color: '#7fd6d0', look: 'supernova-remnant', galactic: [73.98, -8.56, 2400], radius: 60,
+    description: 'Zarte Gasfäden im Schwan, auch als Schleiernebel bekannt. Die Druckwelle der Explosion läuft bis heute weiter.',
+    distanceText: 'rund 2 400 Lichtjahre',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 120 Lichtjahre' },
+      { label: 'Alter', value: 'rund 20 000 Jahre' },
+    ],
+  },
+  {
+    id: 'SN1987A', name: 'SN 1987A', color: '#ffa0b8', look: 'supernova-remnant', galactic: [279.7, -31.94, 168000], radius: 0.7,
+    description: 'Die nächste Supernova seit Keplers Zeiten, in der Großen Magellanschen Wolke. Ein Ring aus Gas leuchtet um die Trümmer.',
+    distanceText: 'rund 168 000 Lichtjahre',
+    facts: [
+      { label: 'Explosion gesehen', value: '1987' },
+      { label: 'Durchmesser des Rings', value: 'rund 1,3 Lichtjahre' },
+    ],
+  },
+  {
+    id: 'VelaPulsar', name: 'Vela-Pulsar', color: '#a9d4ff', look: 'pulsar', galactic: [263.55, -2.79, 936], radius: 0.5,
+    description: 'Der Kern des Sterns, dessen Explosion den Vela-Supernovarest hinterließ. Hier dreht er sich zum Zuschauen viel langsamer.',
+    distanceText: 'rund 900 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Pulsar' },
+      { label: 'Drehungen pro s', value: '11' },
+    ],
+  },
+  {
+    id: 'Geminga', name: 'Geminga', color: '#b8c4ff', look: 'pulsar', galactic: [195.13, 4.27, 815], radius: 0.5,
+    description: 'Einer der nächsten Pulsare. Lange war rätselhaft, was hier so stark im Gammalicht strahlt.',
+    distanceText: 'rund 800 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Pulsar' },
+      { label: 'Drehungen pro s', value: '4' },
+      { label: 'Alter', value: 'rund 340 000 Jahre' },
+    ],
+  },
+  {
+    id: 'B1919', name: 'Erster Pulsar', color: '#9fe0ff', look: 'pulsar', galactic: [55.78, 3.5, 1000], radius: 0.5,
+    description:
+      'PSR B1919+21, 1967 von Jocelyn Bell entdeckt. Sein Signal kam so regelmäßig, dass es im Scherz „kleine grüne Männchen“ hieß.',
+    distanceText: 'grob 1 000 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Pulsar' },
+      { label: 'Eine Drehung', value: '1,34 s' },
+    ],
+  },
+  {
+    id: 'Ter5ad', name: 'Schnellster Pulsar', color: '#c4e4ff', look: 'pulsar', galactic: [3.85, 1.69, 18000], radius: 0.5,
+    description: 'PSR J1748−2446ad im Sternhaufen Terzan 5. Kein anderer bekannter Pulsar dreht sich so schnell.',
+    distanceText: 'rund 18 000 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Pulsar' },
+      { label: 'Drehungen pro s', value: '716' },
+      { label: 'Durchmesser', value: 'höchstens 32 km' },
+    ],
+  },
+  {
+    id: 'B1257', name: 'Pulsar mit Planeten', color: '#a4b8ff', look: 'pulsar', galactic: [311.3, 75.41, 2300], radius: 0.5,
+    description: 'Bei PSR B1257+12 wurden 1992 die ersten Planeten außerhalb des Sonnensystems bestätigt.',
+    distanceText: 'rund 2 300 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Pulsar' },
+      { label: 'Drehungen pro s', value: '161' },
+      { label: 'Planeten', value: '3' },
+    ],
+  },
+  {
+    id: 'SGR1806', name: 'SGR 1806−20', color: '#d0a0ff', look: 'pulsar', galactic: [10, -0.24, 28000], radius: 0.5,
+    description:
+      'Ein Magnetar, ein Neutronenstern mit extrem starkem Magnetfeld. Sein Ausbruch 2004 war sogar in der Lufthülle der Erde messbar.',
+    distanceText: 'geschätzt 28 000 bis 42 000 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Magnetar' },
+      { label: 'Eine Drehung', value: '7,6 s' },
+    ],
+  },
+  {
+    id: 'M57', name: 'Ringnebel', color: '#6fd8c8', look: 'planetary-nebula', galactic: [63.17, 13.98, 2570], radius: 0.5,
+    description: 'Ein sterbender Stern hat seine Hülle abgestoßen. So ähnlich wird in Milliarden Jahren auch die Sonne enden.',
+    distanceText: 'rund 2 600 Lichtjahre',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 1 Lichtjahr' },
+      { label: 'Übrig bleibt', value: 'ein Weißer Zwerg' },
+    ],
+  },
+  {
+    id: 'Helix', name: 'Helixnebel', color: '#66c4e8', look: 'planetary-nebula', galactic: [36.16, -57.12, 650], radius: 1.4,
+    description: 'Einer der nächsten Nebel dieser Art. Wegen seiner Form heißt er auch „Auge Gottes“.',
+    distanceText: 'rund 650 Lichtjahre',
+    facts: [
+      { label: 'Durchmesser', value: 'rund 3 Lichtjahre' },
+      { label: 'Alter', value: 'rund 10 000 Jahre' },
+    ],
+  },
+  {
+    id: 'M27', name: 'Hantelnebel', color: '#8fe0a8', look: 'planetary-nebula', galactic: [60.84, -3.7, 1270], radius: 1.44,
+    description: 'Der erste Nebel dieser Art, der entdeckt wurde: 1764 von Charles Messier. Schon im Fernglas zu sehen.',
+    distanceText: 'rund 1 300 Lichtjahre',
+    facts: [{ label: 'Durchmesser', value: 'rund 3 Lichtjahre' }],
+  },
+  {
+    // placed in the middle of the Carina Nebula, which it belongs to
+    id: 'EtaCarinae', name: 'Eta Carinae', color: '#ffb890', look: 'star', galactic: [287.6, -0.63, 8500], radius: 2,
+    description: 'Mindestens zwei Riesensterne im Carinanebel. Um 1843 war Eta Carinae für kurze Zeit der zweithellste Stern am Himmel.',
+    distanceText: 'rund 7 500 Lichtjahre',
+    facts: [{ label: 'Leuchtkraft', value: 'rund 5 Mio. Sonnen' }],
+  },
+  {
+    id: 'Vega', name: 'Wega', color: '#cfdcff', look: 'star', galactic: [67.45, 19.24, 25], radius: 0.1,
+    description: 'Hellster Stern der Leier. In rund 12 000 Jahren zeigt die Erdachse in ihre Nähe, dann ist sie der neue Polarstern.',
+    facts: [{ label: 'Leuchtkraft', value: 'rund 47 Sonnen' }],
+  },
+  {
+    id: 'Barnard', name: 'Barnards Stern', color: '#ff8a5c', look: 'star', galactic: [31.01, 14.06, 5.96], radius: 0.05,
+    description: 'Nach den drei Sternen von Alpha Centauri der nächste. Kein anderer Stern wandert so schnell über unseren Himmel.',
+    distanceText: '6 Lichtjahre',
+    facts: [
+      { label: 'Art', value: 'Roter Zwerg' },
+      { label: 'Masse', value: '0,16 Sonnen' },
+    ],
+  },
+  {
+    id: 'GaiaBH1', name: 'Gaia BH1', color: '#ffd08a', look: 'black-hole', galactic: [22.63, 18.05, 1560], radius: 0.5,
+    description: 'Das nächste bekannte Schwarze Loch. Ein Stern wie die Sonne kreist darum, nur dadurch verriet es sich.',
+    distanceText: 'rund 1 600 Lichtjahre',
+    facts: [{ label: 'Masse', value: 'rund 9 Sonnen' }],
   },
 ];

@@ -46,10 +46,11 @@ export async function loadSearchEntries(): Promise<SearchEntry[]> {
       parentName: COSMOS_REGIONS.find((region) => region.id === regionId)?.name ?? parentName,
     }));
   const entries = [
-    ...REGION_LINKS.map((link) => ({ ...link, parentName: '' })),
+    // links to a target are left to its level, which also knows its colour and region
+    ...REGION_LINKS.filter(({ targetId }) => !targetId).map((link) => ({ ...link, parentName: '' })),
     ...listTargets('solar-system', BODIES, REGION_NAMES.solarSystem),
-    ...listTargets('milky-way', LANDMARKS, REGION_NAMES.milkyWay),
     ...listTargets('alpha-centauri', MEMBERS, REGION_NAMES.alphaCentauri),
+    ...listTargets('milky-way', LANDMARKS, REGION_NAMES.milkyWay),
     ...listTargets('cosmos', COSMOS_TARGETS, REGION_NAMES.localGroup),
   ];
   // some are in two levels, the first one shows them better

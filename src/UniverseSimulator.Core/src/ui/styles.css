@@ -17,17 +17,15 @@ button:hover{background:rgba(255,255,255,.08)}
 #cv,#labels{transition:opacity .45s}.changing-level :is(#cv,#labels){opacity:0}
 #afterimage{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 #scale[hidden],#now[hidden]{display:none}
-.full-picture :is(#top,#card,#viewpoint,#dock){display:none}
-/* names of a new level are still measured, so they only turn invisible */
-.full-picture #labels{opacity:0}
+.full-picture :is(#top,#card,#viewpoint,#journey,#dock){display:none}
 #top{position:fixed;top:12px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
 #top>*{pointer-events:auto}
 h1{font-size:24px;line-height:1.1;font-weight:600;margin:0 auto 0 0}
 .seg{display:flex;padding:3px}
 .seg button{flex:1 0 auto;min-height:40px;white-space:nowrap;color:var(--dim);padding:0 12px}
 .seg [aria-pressed=true]{background:var(--ink);color:#120f15;font-weight:600}
-#search-open,#music,#full-picture,#about{width:48px;height:48px;padding:0;display:grid;place-items:center}
-:is(#search-open,#music,#full-picture,#about) svg{width:22px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#search-open,#journeys-open,#music,#full-picture,#about{width:48px;height:48px;padding:0;display:grid;place-items:center}
+:is(#search-open,#journeys-open,#music,#full-picture,#about) svg{width:22px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #music[aria-pressed=true] svg{stroke:var(--acc)}#music[aria-pressed=true] .off{display:none}
 #card{position:fixed;left:16px;top:72px;width:300px;padding:14px 16px 10px}
 #card h2{margin:0 40px 2px 0;font-size:26px;line-height:1.1;font-weight:600}
@@ -43,6 +41,11 @@ dt{font-size:13px;color:var(--dim)}dd{margin:0;font-weight:600;font-variant-nume
 #viewpoint{position:fixed;left:50%;top:72px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 4px 4px 16px;white-space:nowrap}
 #viewpoint[hidden]{display:none}#viewpoint span{font-weight:600;margin-right:6px}
 #viewpoint button{border:1px solid var(--line)}#viewpoint button[hidden]{display:none}
+#journey{position:fixed;left:50%;top:72px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 4px 4px 16px;white-space:nowrap}
+/* both have the same place */
+#journey[hidden],#viewpoint:not([hidden])~#journey{display:none}
+#journey div{margin-right:6px;line-height:1.2}#journey b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}#journey span{font-size:13px;color:var(--dim)}
+#journey button{border:1px solid var(--line)}
 #labels :is(.star-name,.constellation,.compass)::before{display:none}
 #labels .star-name{color:#d9d2c5;font-size:12px;font-weight:400}
 #labels .constellation{color:#7f95bd;font-size:12px;font-weight:400;letter-spacing:.06em;padding:0}
@@ -103,22 +106,39 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #search[open]{display:flex;flex-direction:column}
 #search::backdrop{background:rgba(0,0,0,.5)}
 #search form{margin-right:44px}#search .x{right:8px;top:12px}
-#search-input{width:100%;height:44px;padding:0 12px;font-size:17px;background:#0d0a10;border:1px solid var(--line);border-radius:10px}
-#search-results{margin-top:8px;max-height:min(480px,60dvh);overflow:hidden auto;color:var(--dim);scrollbar-width:thin;scrollbar-color:#6d6472 transparent}
-#search-results button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--ink)}
-#search-results i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
-#search-results span{margin-left:auto;padding-left:10px;font-size:14px;color:var(--dim);text-align:right}
+:is(#search-input,#planner-input){width:100%;height:44px;padding:0 12px;font-size:17px;background:#0d0a10;border:1px solid var(--line);border-radius:10px}
+:is(#search-results,#planner-places){margin-top:8px;max-height:min(480px,60dvh);overflow:hidden auto;color:var(--dim);scrollbar-width:thin;scrollbar-color:#6d6472 transparent}
+:is(#search-results,#planner-places) button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--ink)}
+:is(#search-results,#planner-places,#planner-stops) i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
+:is(#search-results,#planner-places) span{margin-left:auto;padding-left:10px;font-size:14px;color:var(--dim);text-align:right}
+:is(#journeys,#planner){position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 24px));height:fit-content;max-height:calc(100% - 24px);padding:16px;color:var(--ink);background:#1a161e}
+:is(#journeys,#planner)::backdrop{background:rgba(0,0,0,.5)}
+:is(#journeys,#planner) h2{margin:0 40px 8px 0;font-size:24px}
+#journeys{overflow:auto}#journeys .go{width:100%;margin-top:12px}
+#journey-list button{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:calc(100% + 16px);margin:0 -8px;padding:8px;text-align:left}
+#journey-list b{font-weight:600}#journey-list :is(span,small){font-size:14px;line-height:1.3;color:var(--dim)}#journey-list small{grid-column:1/-1}
+#planner[open]{display:flex;flex-direction:column}
+#planner-hint{margin:0 0 10px;color:var(--dim)}#planner-hint[hidden],#planner-clear[hidden]{display:none}
+#planner-stops{flex:none;list-style:none;margin:0 -8px;padding:0;max-height:min(224px,30dvh);overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#6d6472 transparent}
+#planner-stops li{display:flex;align-items:center;gap:8px;border-radius:10px}#planner-stops .dragged{background:rgba(255,255,255,.12)}
+#planner-stops span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#planner-stops button{flex:none;width:44px;padding:0;font-size:20px;color:var(--dim)}
+#planner-stops .handle{display:grid;place-items:center;cursor:grab;touch-action:none}.handle svg{width:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#planner-actions{display:flex;gap:8px;margin:8px 0 14px}#planner-start{flex:1}#planner-start:disabled{opacity:.4;cursor:default}
+#planner-clear{border:1px solid var(--line)}
+#planner-places{flex:1;min-height:120px}#planner-places h3{margin:12px 0 2px;font-size:14px;font-weight:500;color:var(--dim)}#planner-places span{font-size:20px}
 #toast{position:fixed;left:50%;top:150px;transform:translateX(-50%);padding:9px 16px;width:max-content;max-width:calc(100% - 32px);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 @media(max-width:700px){
   #top{top:10px;left:12px;right:12px;gap:6px}
   /* the region button below already shows this name, here it stays for screen readers */
   h1{position:absolute;clip-path:inset(50%)}#dim{margin-right:auto}
-  :is(#search-open,#music,#full-picture,#about){width:44px}#dim button{padding:0 9px}
+  :is(#search-open,#journeys-open,#music,#full-picture,#about){width:44px}#dim button{padding:0 9px}
   #region-toggle{max-width:200px}#all{padding:0 10px}
   #scale{order:3;width:100%}#scale button{padding:0 6px}
   #card{left:12px;right:12px;width:auto;top:auto;bottom:calc(var(--dock,200px) + 20px);padding:0 14px}
   #viewpoint{top:124px;width:calc(100% - 24px);flex-wrap:wrap;padding:6px}#viewpoint span{width:100%;margin:2px 8px}#viewpoint button{flex:auto;padding:0 7px;font-size:14px}#date{min-width:0;padding:4px 8px}#date b{font-size:19px}#jumps button{padding:0 7px}
+  #journey{top:124px;width:calc(100% - 24px)}#journey div{flex:1}#journey button{padding:0 10px;font-size:14px}
   #sheet form{grid-template-columns:1fr 1fr}#when{grid-column:1/-1}
   #card h2{margin:0 84px 0 0;line-height:44px;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#card .x{top:0}
   /* reaches over the title, so that the whole line can be tapped */

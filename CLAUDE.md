@@ -84,7 +84,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Zeit läuft im Kreis:** Am Ende des Zeitraums geht es am anderen Ende weiter (`advanceTime`), das alte Bild verblasst darüber.
 - **Hochformat:** `widthShare` in `camera-rig.ts` rückt die Kamera so weit weg, dass Übersichten und größte Zoomstufe in die Breite passen. Namen, die am Rand nicht passen, stehen auf der anderen Seite.
 - **Infokarte am Smartphone:** zeigt nur den Namen, Antippen klappt sie auf. Bei jedem neuen Objekt ist sie wieder zu.
-- **Vollbild** (`ui/full-picture.ts`): blendet Leisten, Karten und Namen aus und nutzt das Vollbild des Browsers, wenn es eines gibt.
+- **Vollbild** (`ui/full-picture.ts`): blendet Leisten und Karten aus, die Namen bleiben, und nutzt das Vollbild des Browsers, wenn es eines gibt.
 - **Kugeln bleiben rund:** Alles wird winkeltreu (stereografisch) projiziert, in Shadern mit `project()` statt `projectionMatrix *`, im Code mit `projectToClip()`. Beides steht in `engine/projection.ts`, immer gemeinsam ändern.
 - **Kein `pow()` mit negativer Basis in Shadern:** Am PC stimmt das Ergebnis trotzdem, manche Handys zeichnen Schwarz. Besser multiplizieren oder mit `max(0., …)` absichern.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
@@ -96,6 +96,13 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Der Himmel springt nicht:** `galacticFrame` rechnet die Blickrichtung um, `CameraRig.takeOver` übernimmt sie samt Schräglage und richtet die Kamera erst beim Weiterzoomen auf. Das alte Bild verblasst darüber (`ui/dissolve.ts`).
 - **Schnelles Zoomen** wird an der Schwelle festgehalten (`findEntrance`, `pendingPassage`), sonst würde die Milchstraße übersprungen.
 - Kein Wechsel beim Blick von innen, während eines Flugs und bei echten Abständen.
+
+### Reisen
+
+- **Ablauf** (`engine/journey.ts`): Station für Station, 6 Sekunden Halt. Jede eigene Bewegung (Ziehen, Zoomen, anderes Ziel) hält die Reise an, „Fortsetzen“ macht weiter.
+- **Flug** (`travelTo` in `app.ts`): sucht mit `findPassageRoute` den Weg durch die Ebenen und nutzt dieselben `PASSAGES` wie der Zoom. Die Flugbahn aus `zoom-path.ts` zoomt bei weiten Wegen von selbst hinaus und wieder hinein.
+- **Fertige Reisen** stehen in `levels/journeys.ts`, Stationen als `Ebene/Ziel`.
+- **Eigene Reise** (`ui/route-planner.ts`): kennt alles, was die Suche kennt, gespeichert nur für die Sitzung (`sessionStorage`).
 
 ### Milchstraße
 
@@ -161,11 +168,12 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 - **Galaxie der Lokalen Gruppe:** Eintrag in `cosmos/data/galaxies.ts`, mit `disc` wird sie eine Spiralgalaxie.
 - **Galaxienhaufen, Wand oder Leere:** Eintrag in `cosmos/data/clusters.ts`, mit `regionId`.
-- **Ziel in der Milchstraße:** Eintrag in `milky-way/data/landmarks.ts`, `look` bestimmt das Aussehen.
+- **Ziel in der Milchstraße:** Eintrag in `milky-way/data/landmarks.ts`, `look` bestimmt das Aussehen. Immer ans Ende der Liste, sonst sehen die vorhandenen Nebel anders aus.
 - **Himmelskörper:** Eintrag in `data/bodies.ts`. `orbit.source` sagt, woher die Position kommt. Monde nach ihrem Planeten.
 - **Neue Art von Bahn (z. B. Saturnmonde):** neue `source` in `bodies.ts`, Rechnung in `ephemeris.ts`.
 - **Achsdrehung:** `rotation` in `bodies.ts`, Rechnung in `body-rotation.ts`.
 - **Bereich im Menü:** Eintrag in `REGION_LINKS` (`registry.ts`), nach Größe geordnet, das Menü nummeriert ihn von selbst (#1 Erde bis zum Größten). Mit `targetId` führt er zu einem einzelnen Ziel wie der Erde. Einzelne Galaxien fehlen dort absichtlich, sie findet die Suche. Der Bereich selbst steht in `data/regions.ts`, Musik dazu in `data/moods.ts`. Alpha Centauri fehlt dort absichtlich, dorthin führt Hineinzoomen.
+- **Fertige Reise:** Eintrag in `JOURNEY_PLANS` (`levels/journeys.ts`).
 - **Großer Moment:** Zeile in `data/moments.ts`. Leeres Ziel zeigt das ganze System.
 - **Neues sichtbares Ding:** Datei in `objects/`, in `index.ts` der Ebene anlegen und in `updateObjects` nachführen.
 - **Neue Ebene:** Ordner unter `levels/` mit einer Funktion, die ein `Level` liefert, plus Einträge in `registry.ts`, für den Zoom auch in `PASSAGES`.
@@ -184,7 +192,8 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | Von einem Körper aus umsehen | „Von hier aus umsehen“ in der Infokarte, zurück mit „Verlassen“ oder `Esc` | ebenso |
 | Eigener Sternenhimmel | Erde → „Von hier aus umsehen“ → „Mein Himmel“, Koordinaten über „Ort“ | ebenso |
 | Suchen | Lupe oder Taste `S` | Lupe |
-| Vollbild, nur das Bild | Taste `F` oder Knopf, zurück mit Klick oder `Esc` | Knopf, zurück mit Antippen |
+| Reisen | Routen-Knopf oder Taste `R`, eigene Reise über „Eigene Reise planen“ | Routen-Knopf |
+| Vollbild, nur Bild und Namen | Taste `F` oder Knopf, zurück mit Klick oder `Esc` | Knopf, zurück mit Antippen |
 | Play/Pause | Leertaste | Knopf |
 | Tempo | Pfeil links/rechts, Regler, `−` `+` | Regler, `−` `+` |
 | Zu heute | „Heute“ (Tempo bleibt), „Jetzt“ (in Echtzeit) | ebenso |
@@ -205,6 +214,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Kosmisches Netz: Nur rund ein Fünftel des Himmels ist gemessen (SDSS, Rotverschiebung bis 0,25), der Rest ist erfunden. Gezeigt wird eine gleichmäßige Auswahl.
 - Beobachtbares Universum: Nur rund ein Viertel des Himmels ist nach Quasaren abgesucht, der Rest ist erfunden. Wie viele in welcher Entfernung zu sehen sind, hängt auch davon ab, wonach SDSS gesucht hat.
 - „Mein Himmel“ rechnet vom Erdmittelpunkt aus: Der Mond kann bis etwa 1° abweichen, die Lichtbrechung der Luft fehlt.
+- Supernova-Reste, Pulsare und planetarische Nebel: Ort und Größe gemessen (gerundet), Aussehen illustrativ. Pulsare drehen sich viel langsamer als echt, Eta Carinae steht in der Mitte des Carinanebels.
 - Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
 ## Testen
@@ -240,4 +250,4 @@ Ideen, nicht entschieden:
     - **Verdoppeln (Favorit, gut sichtbar zeigen):** „Von der Erde aus muss man die Größe nur etwa 66-mal verdoppeln, dann ist man am Rand. Deshalb schafft man die ganze Strecke mit dem Mausrad.“ Am Smartphone „mit zwei Fingern“.
     - Erde als Sandkorn (1 mm): Das beobachtbare Universum wäre immer noch gut 7 Lichtjahre breit, weiter als der echte Weg zu Alpha Centauri.
     - Milchstraße als Sandkorn: Es wäre knapp 1 km breit, mit Hunderten Milliarden weiteren, meist kleineren Galaxien darin. Die Erde wäre in diesem Sandkorn viel kleiner als ein Atom.
-- Raumsonden auf ihren Routen, geführte Touren, „Was wäre, wenn“ mit Schwerkraft-Simulation.
+- Raumsonden auf ihren Routen, „Was wäre, wenn“ mit Schwerkraft-Simulation.

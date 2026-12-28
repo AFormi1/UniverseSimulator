@@ -1,10 +1,18 @@
 import { Vector3, type Quaternion, type WebGLRenderer } from 'three';
-import { CameraRig, FLAT_POLAR_ANGLE, OVERVIEW_AZIMUTH, OVERVIEW_POLAR_ANGLE } from './engine/camera-rig';
+import {
+  CameraRig,
+  FLAT_POLAR_ANGLE,
+  OVERVIEW_AZIMUTH,
+  OVERVIEW_POLAR_ANGLE,
+  type TravelLeg,
+} from './engine/camera-rig';
 import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
 import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, SearchEntry, Timeline, Transition } from './engine/level';
+import { createJourneyPlayer, type Journey } from './engine/journey';
 import { prefersReducedMotion } from './engine/motion';
 import { createMusic } from './engine/music';
+import { findPassageRoute, gateTargetId } from './engine/passage-route';
 import { savePlace } from './engine/place';
 import { attachPointerInput } from './engine/pointer-input';
 import { createRenderer, resizeRenderer } from './engine/renderer';
@@ -16,7 +24,10 @@ import { createDock } from './ui/dock';
 import { createFullPicture } from './ui/full-picture';
 import { onClick, query } from './ui/dom';
 import { createInfoCard } from './ui/info-card';
+import { createJourneyBar } from './ui/journey-bar';
+import { createJourneyDialog } from './ui/journey-dialog';
 import { attachKeyboard } from './ui/keyboard';
+import { createRoutePlanner } from './ui/route-planner';
 import { createSearchDialog } from './ui/search-dialog';
 import { createTimeDialog } from './ui/time-dialog';
 import { showToast } from './ui/toast';
@@ -40,6 +51,8 @@ const LEVEL_FADE_MS = 450;
 const MAX_PASSAGE_OFFSET = 0.2;
 // the next level is loaded when the view has to grow this many times to get there
 const PRELOAD_GROWTH = 2000;
+// how far a journey goes beyond the edge of a passage
+const GATE_MARGIN = 1.02;
 
 export interface App {
   readonly state: AppState;
@@ -62,6 +75,7 @@ interface AppOptions {
   readonly credits: readonly Credit[];
   loadLevel(levelId: string): Promise<Level>;
   loadSearchEntries(): Promise<readonly SearchEntry[]>;
+  loadJourneys(): Promise<readonly Journey[]>;
   readonly passages: readonly Passage[];
 }
 
@@ -76,7 +90,7 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export function startApp(
   initialLevel: Level,
-  { regionLinks, outermostRegionId, credits, passages, loadLevel, loadSearchEntries }: AppOptions,
+  { regionLinks, outermostRegionId, credits, passages, loadLevel, loadSearchEntries, loadJourneys }: AppOptions,
 ): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
@@ -89,6 +103,8 @@ export function startApp(
   const music = createMusic(level.moodOf(null, state.regionId));
   let labels: LabelLayer;
   let isChangingLevel = false;
+  // the last fade to another level
+  let levelChange: Promise<unknown> = Promise.resolve();
   let preloadedLevelId: string | null = null;
   // a flight has just ended, so a passage goes on with one
   let hasLanded = false;
@@ -195,10 +211,18 @@ export function startApp(
     refreshLive();
   }
 
+  const poseInDimension = (pose: Pose): Pose =>
+    state.dimension === 2 ? { distance: pose.distance, polarAngle: FLAT_POLAR_ANGLE, azimuth: 0 } : pose;
+
   function flyTo(pose: Pose, onLanded?: () => void): void {
     approach = null;
-    const flatPose = { distance: pose.distance, polarAngle: FLAT_POLAR_ANGLE, azimuth: 0 };
-    rig.flyTo(state.dimension === 2 ? flatPose : pose, onLanded);
+    rig.flyTo(poseInDimension(pose), onLanded);
+  }
+
+  // resolves on landing
+  function travelToPose(pose: Pose, leg: TravelLeg): Promise<void> {
+    approach = null;
+    return new Promise((resolve) => rig.travelTo(poseInDimension(pose), focusAnchor(), leg, resolve));
   }
 
   function showInstantly({ scaleMode, dimension }: Pick<AppState, 'scaleMode' | 'dimension'>): void {
@@ -238,6 +262,7 @@ export function startApp(
 
   // flies to the body and then into it
   function lookAroundFrom(targetId: string): void {
+    journeyPlayer.pause();
     resetViewpoint();
     rig.finishTransition();
     state.focusId = targetId;
@@ -360,8 +385,9 @@ export function startApp(
     refresh();
   }
 
+  // a journey changes the level by itself
   const canTakePassage = (): boolean =>
-    !rig.isFlying && !rig.isInside && state.scaleMode === DEFAULT_SCALE_MODE;
+    !journeyPlayer.isRunning && !rig.isFlying && !rig.isInside && state.scaleMode === DEFAULT_SCALE_MODE;
 
   const passagesAt = (lightYears: number): Passage[] =>
     passages.filter(
@@ -470,9 +496,55 @@ export function startApp(
 
   // shows a region or a target, which may belong to another level
   async function openLink(link: RegionLink, options: { card?: boolean } = { card: true }): Promise<void> {
-    if (link.levelId !== level.id && !(await changeLevel(link.levelId))) return;
+    journeyPlayer.pause();
+    if (link.levelId !== level.id) {
+      const change = changeLevel(link.levelId);
+      levelChange = change.catch(() => {});
+      if (!(await change)) return;
+    }
     if (link.targetId) goTo(link.targetId, options);
     else showRegion(link.id, options);
+  }
+
+  // Flies to a stop of a journey, through other levels where needed. Goes no further once it is not current any more.
+  async function travelTo(stop: SearchEntry, isCurrent: () => boolean): Promise<void> {
+    await levelChange;
+    if (!isCurrent()) return;
+    // a target with a level of its own is shown there
+    const inside = passages.find(
+      ({ fromLevelId, aroundTargetId, isInward }) =>
+        isInward && fromLevelId === stop.levelId && aroundTargetId === stop.targetId,
+    );
+    const route = findPassageRoute(passages, level.id, inside?.toLevelId ?? stop.levelId);
+    const nextLevels = await Promise.all(route.map(({ toLevelId }) => loadLevel(toLevelId)));
+    if (!isCurrent()) return;
+    resetViewpoint();
+    // the only scale that leads from level to level
+    showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
+    state.card = null;
+    for (const [index, passage] of route.entries()) {
+      state.focusId = gateTargetId(passages, passage);
+      state.isTargetFocused = false;
+      refresh();
+      const lightYears = passage.isInward ? passage.maxLightYears / GATE_MARGIN : passage.minLightYears * GATE_MARGIN;
+      const { polarAngle, azimuth } = rig;
+      const distance = rig.distanceFor(level.radiusAt(lightYears));
+      await travelToPose({ distance, polarAngle, azimuth }, { isFirst: index === 0, isLast: false });
+      if (!isCurrent()) return;
+      continueIn(nextLevels[index], passage);
+    }
+    const targetId = inside ? undefined : stop.targetId;
+    const regionId = targetId ? regionIdOf(targetId) : inside ? level.homeRegionId : stop.id;
+    state.focusId = targetId ?? level.homeTargetId;
+    state.isTargetFocused = targetId !== undefined;
+    state.regionId = regionId;
+    refresh();
+    const pose = targetId ? targetPose(targetId) : overviewPose(regionId);
+    await travelToPose(pose, { isFirst: route.length === 0, isLast: true });
+    if (!isCurrent()) return;
+    state.card = targetId ? 'target' : 'region';
+    state.cardTargetId = state.focusId;
+    refresh();
   }
 
   // zooming in or out leads from one region to the next
@@ -490,6 +562,7 @@ export function startApp(
 
   // an unknown id or the home target without a card shows the overview
   function goTo(targetId: string, options: { card?: boolean } = {}): void {
+    journeyPlayer.pause();
     if (!hasTarget(targetId) || (targetId === level.homeTargetId && !options.card)) {
       flyToRegion(level.homeRegionId);
       return;
@@ -522,6 +595,7 @@ export function startApp(
 
   // zooming in leads to the object under the pointer or else to the selected one
   function zoom(factor: number, pointer?: ScreenPoint): void {
+    journeyPlayer.pause();
     const selectedId = state.card === 'target' ? state.cardTargetId : null;
     const targetId = (pointer && pointedTargetId(pointer)) ?? selectedId;
     if (factor >= 1 || rig.isInside || targetId === null) {
@@ -546,6 +620,7 @@ export function startApp(
   }
 
   function setScaleMode(requestedMode: number): void {
+    journeyPlayer.pause();
     const mode = requestedMode || (state.insideTargetId === null ? DEFAULT_SCALE_MODE : VIEWPOINT_SCALE_MODE);
     if (state.regionId !== level.homeRegionId) {
       // only the home region exists at the other scales
@@ -574,6 +649,7 @@ export function startApp(
     // looking around only makes sense in 3D
     if (dimension === 2) leaveViewpoint();
     if (dimension === state.dimension) return;
+    journeyPlayer.pause();
     state.dimension = dimension;
     const isFlat = dimension === 2;
     // starts from the values before a running transition gets completed
@@ -688,6 +764,7 @@ export function startApp(
     if (dialog) dialog.close();
     else if (fullPicture.isOn) fullPicture.leave();
     else if (state.insideTargetId !== null) leaveViewpoint();
+    else if (journeyPlayer.state) journeyPlayer.end();
     else if (state.card) closeCard();
     else return false;
     return true;
@@ -763,23 +840,54 @@ export function startApp(
     showError: () => showToast('Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen.'),
   });
   onClick('#search-open', () => void searchDialog.open());
+  const journeyPlayer = createJourneyPlayer({
+    travelTo,
+    stopTravelling: () => rig.cancelFlight(focusAnchor()),
+    onChange: () => journeyBar.refresh(journeyPlayer.state),
+    onFinish: () => showToast('Ende der Reise'),
+    onError(error) {
+      showToast('Hier geht es gerade nicht weiter. Bitte noch einmal versuchen.');
+      console.error(error);
+    },
+  });
+  const journeyBar = createJourneyBar(journeyPlayer);
+  const showJourneyError = (): void => showToast('Die Reisen konnten nicht geladen werden. Bitte noch einmal versuchen.');
+  const routePlanner = createRoutePlanner({
+    loadEntries: loadSearchEntries,
+    start: journeyPlayer.start,
+    showError: showJourneyError,
+  });
+  const journeyDialog = createJourneyDialog({
+    loadJourneys,
+    loadOwnJourney: routePlanner.loadJourney,
+    start: journeyPlayer.start,
+    planOwnJourney: () => void routePlanner.open(),
+    showError: showJourneyError,
+  });
+  onClick('#journeys-open', () => void journeyDialog.open());
   const timeDialog = createTimeDialog({ jumpTo, jumpToToday });
 
   attachKeyboard({
-    isBlocked: () => timeDialog.isOpen || placeDialog.isOpen || creditsDialog.isOpen || searchDialog.isOpen,
+    isBlocked: () =>
+      [timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner].some(({ isOpen }) => isOpen),
     togglePlay,
     openSearch: () => void searchDialog.open(),
+    openJourneys: () => void journeyDialog.open(),
     toggleFullPicture: () => (fullPicture.isOn ? fullPicture.leave() : fullPicture.enter()),
     zoom,
     showOverview() {
       if (fullPicture.isOn) fullPicture.leave();
-      else if (state.insideTargetId === null) showEverything();
-      else leaveViewpoint();
+      else if (state.insideTargetId !== null) leaveViewpoint();
+      else if (journeyPlayer.state) journeyPlayer.end();
+      else showEverything();
     },
     changeRate,
   });
   attachPointerInput(canvas, {
-    startDrag: () => rig.cancelFlight(focusAnchor()),
+    startDrag() {
+      journeyPlayer.pause();
+      rig.cancelFlight(focusAnchor());
+    },
     rotate: (dx, dy) => rig.rotateBy(dx, dy),
     pan: (dx, dy) => rig.panBy(dx, dy),
     zoom,

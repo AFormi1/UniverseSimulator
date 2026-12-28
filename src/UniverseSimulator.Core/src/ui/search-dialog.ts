@@ -1,5 +1,6 @@
 import type { SearchEntry } from '../engine/level';
 import { onClick, query } from './dom';
+import { createEntryButton, findEntries } from './entry-search';
 
 interface SearchDialogOptions {
   loadEntries(): Promise<readonly SearchEntry[]>;
@@ -10,19 +11,6 @@ interface SearchDialogOptions {
 export interface SearchDialog {
   readonly isOpen: boolean;
   open(): Promise<void>;
-}
-
-// "Grosse" also finds "Große" and "Koma" does not need the right accents
-const simplify = (text: string): string =>
-  text.toLowerCase().replaceAll('ß', 'ss').normalize('NFD').replace(/\p{Diacritic}/gu, '');
-
-function findEntries(entries: readonly SearchEntry[], input: string): SearchEntry[] {
-  const words = simplify(input).split(/\s+/).filter(Boolean);
-  // names that start with the input come first, otherwise the order from near to far stays
-  const startsWithInput = ({ name }: SearchEntry): number => Number(simplify(name).startsWith(words.join(' ')));
-  return entries
-    .filter(({ name, targetId = '' }) => words.every((word) => simplify(`${name} ${targetId}`).includes(word)))
-    .sort((a, b) => startsWithInput(b) - startsWithInput(a));
 }
 
 export function createSearchDialog({ loadEntries, select, showError }: SearchDialogOptions): SearchDialog {
@@ -36,20 +24,11 @@ export function createSearchDialog({ loadEntries, select, showError }: SearchDia
     select(entry);
   };
 
-  function createResult(entry: SearchEntry): HTMLButtonElement {
-    const result = document.createElement('button');
-    const dot = document.createElement('i');
-    dot.style.setProperty('--c', entry.color ?? 'var(--dim)');
-    const parent = document.createElement('span');
-    parent.textContent = entry.parentName;
-    result.append(dot, entry.name, parent);
-    result.addEventListener('click', () => pick(entry));
-    return result;
-  }
-
   function showResults(): void {
     const found = findEntries(entries, input.value);
-    list.replaceChildren(...found.map(createResult));
+    list.replaceChildren(
+      ...found.map((entry) => createEntryButton(entry, entry.parentName, () => pick(entry))),
+    );
     if (!found.length) list.textContent = 'Nichts gefunden.';
     list.scrollTop = 0;
   }
