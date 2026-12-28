@@ -1,5 +1,6 @@
 import type { SearchEntry } from './level';
 
+// the camera goes on slowly in the meantime
 const STOP_SECONDS = 6;
 
 export interface Journey {
@@ -18,6 +19,7 @@ export interface JourneyState {
 interface JourneyPlayerOptions {
   // resolves on arrival, which never happens when the flight is interrupted
   travelTo(stop: SearchEntry, isCurrent: () => boolean): Promise<void>;
+  // not called when the next trip follows at once
   stopTravelling(): void;
   onChange(): void;
   // after the last stop
@@ -53,12 +55,12 @@ export function createJourneyPlayer(options: JourneyPlayerOptions): JourneyPlaye
   function interrupt(): void {
     tripId++;
     clearTimeout(breakTimer);
-    options.stopTravelling();
   }
 
   function end(): void {
     if (!journey) return;
     interrupt();
+    options.stopTravelling();
     journey = null;
     options.onChange();
   }
@@ -66,6 +68,7 @@ export function createJourneyPlayer(options: JourneyPlayerOptions): JourneyPlaye
   function pause(): void {
     if (!journey || isPaused) return;
     interrupt();
+    options.stopTravelling();
     isPaused = true;
     options.onChange();
   }

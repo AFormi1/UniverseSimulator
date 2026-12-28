@@ -68,7 +68,8 @@ export const COSMIC_WEB_REGION: Region = {
 export const OBSERVABLE_UNIVERSE_REGION: Region = {
   id: 'observable-universe',
   name: REGION_NAMES.observableUniverse,
-  radius: 46e6,
+  // more than the universe itself, so that the whole sphere fits between the controls
+  radius: 72e6,
   description:
     'Alles, was wir überhaupt sehen können. Von weiter draußen hatte das Licht seit dem Urknall noch keine Zeit, uns zu erreichen. Wir sitzen nur in der Mitte, weil wir von hier aus schauen.',
   facts: [

@@ -2,14 +2,23 @@ import { MathUtils, PerspectiveCamera, Quaternion, Spherical, Vector3 } from 'th
 import type { Pose, Transition } from './level';
 import { DEG_TO_RAD, mix } from './math';
 import { prefersReducedMotion } from './motion';
-import { createZoomPath } from './zoom-path';
+import { createZoomPath, CURVATURE, type ZoomPath } from './zoom-path';
 
 const FIELD_OF_VIEW = 45;
 const HALF_FIELD_TANGENT = Math.tan((FIELD_OF_VIEW / 2) * DEG_TO_RAD);
+// height of the view in camera distances
+const VIEW_HEIGHT_SHARE = 2 * HALF_FIELD_TANGENT;
 const FLIGHT_SECONDS = 1.5;
 // of a journey, in lengths of a zoom path per second
-const TRAVEL_SPEED = 1.6;
-const MIN_TRAVEL_SECONDS = 2;
+const TRAVEL_SPEED = 1.3;
+// per second
+const TRAVEL_ACCELERATION = 1;
+// a journey never stands still, at its stops it goes on this slowly
+const DRIFT_SPEED = 0.04;
+// radians per second
+const DRIFT_TURN_RATE = 0.03;
+// how fast the drift ends with the journey, per second
+const DRIFT_END_RATE = 3;
 const TRANSITION_MS = 1100;
 // how fast the camera gets upright again, per second
 const UPRIGHT_RATE = 2;
@@ -33,29 +42,23 @@ const shortestTurn = (from: number, to: number): number => Math.atan2(Math.sin(t
 
 const smootherstep = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 
-// a part of a trip, which keeps its speed where another part comes before or after it
-export interface TravelLeg {
-  readonly isFirst: boolean;
-  readonly isLast: boolean;
-}
-
-// at the ends that are not eased the speed is the average one
-function easeLeg({ isFirst, isLast }: TravelLeg): (t: number) => number {
-  if (isFirst && isLast) return smootherstep;
-  if (isFirst) return (t) => t * t * (2 - t);
-  if (isLast) return (t) => 1 - (1 - t) * (1 - t) * (1 + t);
-  return (t) => t;
-}
-
 // what of a flight differs between a short one and a trip
 interface FlightPath {
-  readonly seconds: number;
-  ease(progress: number): number;
-  at(eased: number): { moved: number; distance: number };
+  // returns the share of the way that is done, 1 at the end
+  advance(deltaSeconds: number): number;
+  at(share: number): { moved: number; distance: number };
+  // what the distance goes on with after landing, as a rate per second, null for a full stop
+  readonly driftZoomRate: number | null;
+}
+
+interface Drift {
+  readonly zoomRate: number;
+  isEnding: boolean;
+  // from 1 to 0 while it ends
+  amount: number;
 }
 
 interface Flight extends Pose {
-  progress: number;
   readonly path: FlightPath;
   readonly fromCenter: Vector3;
   readonly fromPolarAngle: number;
@@ -90,6 +93,9 @@ export class CameraRig {
   private roll = 0;
   private settling: Settling | null = null;
   private flight: Flight | null = null;
+  // kept from one part of a trip to the next
+  private travelSpeed = 0;
+  private drift: Drift | null = null;
   private transition: ((nowMs: number) => void) | null = null;
   private viewOffset: number | null = null;
   private targetViewOffset = 0;
@@ -116,6 +122,11 @@ export class CameraRig {
 
   distanceFor(viewRadius: number): number {
     return viewRadius / HALF_FIELD_TANGENT;
+  }
+
+  // where the point looked at is on the screen, in pixels from the top
+  get screenCenterY(): number {
+    return this.height / 2 - (this.viewOffset ?? 0);
   }
 
   get isInside(): boolean {
@@ -185,43 +196,60 @@ export class CameraRig {
   flyTo(pose: Pose, onLanded?: () => void): void {
     const fromLog = Math.log(this.distance);
     const toLog = Math.log(pose.distance);
+    let progress = 0;
     const path: FlightPath = {
-      seconds: FLIGHT_SECONDS,
-      ease: smootherstep,
-      at: (eased) => ({ moved: eased, distance: Math.exp(mix(fromLog, toLog, eased)) }),
+      advance(deltaSeconds) {
+        progress = Math.min(1, progress + deltaSeconds / FLIGHT_SECONDS);
+        return smootherstep(progress);
+      },
+      at: (share) => ({ moved: share, distance: Math.exp(mix(fromLog, toLog, share)) }),
+      driftZoomRate: null,
     };
     this.startFlight(pose, path, onLanded);
   }
 
+  // moved is how far the point looked at moves, the others are camera distances
+  travelPath(moved: number, fromDistance: number, toDistance: number): ZoomPath {
+    return createZoomPath(moved, fromDistance * VIEW_HEIGHT_SHARE, toDistance * VIEW_HEIGHT_SHARE);
+  }
+
   // Like a flight, but made to be watched: it takes its time and zooms out on the way if the target is far away.
-  travelTo(pose: Pose, focusPosition: Vector3, leg: TravelLeg, onLanded: () => void): void {
+  // Another part of the trip with the given length may follow, then it keeps its speed.
+  travelTo(pose: Pose, focusPosition: Vector3, followingLength: number, onLanded: () => void): void {
+    // another trip has been given up on the way
+    if (this.flight) this.travelSpeed = DRIFT_SPEED;
     this.center.add(this.pan);
     this.pan.set(0, 0, 0);
-    const heightPerDistance = 2 * HALF_FIELD_TANGENT;
-    const zoomPath = createZoomPath(
-      this.center.distanceTo(focusPosition),
-      this.distance * heightPerDistance,
-      pose.distance * heightPerDistance,
-    );
-    const seconds = zoomPath.length / TRAVEL_SPEED;
+    const zoomPath = this.travelPath(this.center.distanceTo(focusPosition), this.distance, pose.distance);
+    const { length } = zoomPath;
+    const isEndingInward = zoomPath.at(1).viewHeight < zoomPath.at(0.98).viewHeight;
+    const driftZoomRate = DRIFT_SPEED * CURVATURE * (isEndingInward ? -1 : 1);
+    let travelled = 0;
     const path: FlightPath = {
-      seconds: leg.isFirst && leg.isLast ? Math.max(MIN_TRAVEL_SECONDS, seconds) : seconds,
-      ease: easeLeg(leg),
-      at(eased) {
-        const { moved, viewHeight } = zoomPath.at(eased);
-        return { moved, distance: viewHeight / heightPerDistance };
+      advance: (deltaSeconds) => {
+        const remaining = length - travelled + followingLength;
+        const brakingSpeed = Math.sqrt(DRIFT_SPEED ** 2 + 2 * TRAVEL_ACCELERATION * Math.max(0, remaining));
+        this.travelSpeed = Math.min(TRAVEL_SPEED, brakingSpeed, this.travelSpeed + TRAVEL_ACCELERATION * deltaSeconds);
+        travelled += this.travelSpeed * deltaSeconds;
+        // a part of a trip may have no length at all
+        return travelled < length ? travelled / length : 1;
       },
+      at(share) {
+        const { moved, viewHeight } = zoomPath.at(share);
+        return { moved, distance: viewHeight / VIEW_HEIGHT_SHARE };
+      },
+      driftZoomRate: followingLength ? null : driftZoomRate,
     };
     this.startFlight(pose, path, onLanded);
   }
 
   private startFlight(pose: Pose, path: FlightPath, onLanded?: () => void): void {
     this.settling = null;
+    this.drift = null;
     this.flight = {
       distance: pose.distance,
       polarAngle: pose.polarAngle,
       azimuth: this.azimuth + shortestTurn(this.azimuth, pose.azimuth),
-      progress: prefersReducedMotion ? 1 : 0,
       path,
       fromCenter: this.center.clone(),
       fromPolarAngle: this.polarAngle,
@@ -240,6 +268,8 @@ export class CameraRig {
 
   // stops the flight without the picture jumping
   cancelFlight(focusPosition: Vector3): void {
+    this.travelSpeed = 0;
+    if (this.drift) this.drift.isEnding = true;
     if (!this.flight) return;
     this.flight = null;
     this.pan.copy(this.origin).sub(focusPosition);
@@ -296,22 +326,36 @@ export class CameraRig {
     const flight = this.flight;
     if (flight) {
       const { path } = flight;
-      // a part of a trip may have no length at all
-      flight.progress = path.seconds ? Math.min(1, flight.progress + deltaSeconds / path.seconds) : 1;
-      const t = flight.progress;
-      const eased = path.ease(t);
-      const { moved, distance } = path.at(eased);
+      const share = prefersReducedMotion ? 1 : path.advance(deltaSeconds);
+      const { moved, distance } = path.at(share);
       this.center.lerpVectors(flight.fromCenter, focusPosition, moved);
       this.distance = distance;
-      this.polarAngle = mix(flight.fromPolarAngle, flight.polarAngle, eased);
-      this.azimuth = mix(flight.fromAzimuth, flight.azimuth, eased);
+      this.polarAngle = mix(flight.fromPolarAngle, flight.polarAngle, share);
+      this.azimuth = mix(flight.fromAzimuth, flight.azimuth, share);
       this.pan.copy(flight.fromPan).multiplyScalar(1 - moved);
-      if (t === 1) this.flight = null;
+      if (share === 1) {
+        this.flight = null;
+        const { driftZoomRate } = path;
+        if (driftZoomRate !== null && !prefersReducedMotion) {
+          this.drift = { zoomRate: driftZoomRate, isEnding: false, amount: 1 };
+        }
+      }
     } else {
       this.center.copy(focusPosition);
+      this.advanceDrift(deltaSeconds);
     }
     this.origin.copy(this.center).add(this.pan);
     if (flight && !this.flight) flight.onLanded?.();
+  }
+
+  private advanceDrift(deltaSeconds: number): void {
+    const { drift } = this;
+    if (!drift) return;
+    if (drift.isEnding) drift.amount *= Math.exp(-DRIFT_END_RATE * deltaSeconds);
+    if (drift.amount < 0.01) this.drift = null;
+    this.distance *= Math.exp(drift.zoomRate * drift.amount * deltaSeconds);
+    // seen straight from above, north stays up
+    if (this.polarAngle > FLAT_POLAR_ANGLE) this.azimuth += DRIFT_TURN_RATE * drift.amount * deltaSeconds;
   }
 
   update(deltaSeconds: number, minDistance: number, maxDistance: number): void {

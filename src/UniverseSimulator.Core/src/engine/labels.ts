@@ -4,9 +4,11 @@ import { projectToClip } from './projection';
 
 const LINE_HEIGHT = 17;
 const PICK_RADIUS = 34;
-// objects larger than this on the screen need no label, the focused one is named elsewhere
+// objects larger than this on the screen need no label
 const MAX_LABELLED_RADIUS = 110;
-const MAX_LABELLED_FOCUS_RADIUS = 26;
+// from this size on the name of the focused object stands above it
+const MIN_NAMED_ABOVE_RADIUS = 26;
+const GAP_ABOVE = 16;
 
 export interface ScreenPoint {
   x: number;
@@ -25,6 +27,14 @@ interface PlacedLabel {
   isCovered: boolean;
 }
 
+interface LabelView {
+  readonly width: number;
+  readonly height: number;
+  // covered by the controls at the top
+  readonly topInset: number;
+  readonly focusId: string;
+}
+
 export class LabelLayer {
   private readonly placed: PlacedLabel[];
   private readonly projected = new Vector3();
@@ -40,7 +50,7 @@ export class LabelLayer {
   }
 
   // labels are placed in order, the focused one and its parent's first, and hidden where they would overlap
-  draw(camera: PerspectiveCamera, width: number, height: number, focusId: string): void {
+  draw(camera: PerspectiveCamera, { width, height, topInset, focusId }: LabelView): void {
     const used: (ScreenPoint & { width: number })[] = [];
     const focusParentId = this.placed.find(({ label }) => label.targetId === focusId)?.label.parentTargetId;
     const priorityOf = ({ label: { targetId } }: PlacedLabel): number => {
@@ -61,6 +71,18 @@ export class LabelLayer {
     for (const placed of ordered) placed.isCovered = this.isCovered(placed);
     for (const placed of ordered) {
       const { label, element, anchor, pixelRadius } = placed;
+      if (anchor && label.targetId === focusId && pixelRadius > MIN_NAMED_ABOVE_RADIUS) {
+        const point = { x: anchor.x - label.width / 2, y: Math.max(topInset, anchor.y - pixelRadius - GAP_ABOVE) };
+        placed.textLeft = point.x;
+        // the name of its parent makes room for it
+        if (label.isVisible) used.push({ ...point, width: label.width });
+        element.className = 'big above';
+        element.style.transform = `translate(calc(${anchor.x.toFixed(1)}px - 50%),${(point.y - 10).toFixed(1)}px)`;
+        element.style.visibility = label.isVisible ? 'visible' : 'hidden';
+        element.style.opacity = label.isVisible ? '1' : '0';
+        continue;
+      }
+      element.classList.remove('above');
       const isBig = pixelRadius > 3;
       element.classList.toggle('big', isBig);
       // the text points away from the parent, so the two labels stay apart
@@ -91,7 +113,7 @@ export class LabelLayer {
         label.isVisible &&
         !placed.isCovered &&
         lineShift !== undefined &&
-        pixelRadius < (label.targetId === focusId ? MAX_LABELLED_FOCUS_RADIUS : MAX_LABELLED_RADIUS) &&
+        pixelRadius < MAX_LABELLED_RADIUS &&
         point !== null &&
         point.x > -20 &&
         point.x < width &&

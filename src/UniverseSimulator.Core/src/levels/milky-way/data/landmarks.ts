@@ -19,12 +19,27 @@ export const LANDMARK_LOOKS = {
   'planetary-nebula': 10,
 } as const;
 
+// what is drawn around a pulsar, passed to the shader as a number
+export const PULSAR_SURROUNDINGS = { none: 0, 'wind-nebula': 1, planets: 2, 'magnetic-field': 3 } as const;
+
+// Illustrative. The faster one of two turns faster here too, but all of them much slower than in reality.
+export interface PulsarStyle {
+  // between the axis it turns around and its beams
+  readonly tiltDeg: number;
+  readonly turnsPerSecond: number;
+  // how much a beam widens on its way
+  readonly beamWidth: number;
+  readonly surroundings?: keyof typeof PULSAR_SURROUNDINGS;
+}
+
 export interface Landmark extends FocusTarget {
   readonly look: keyof typeof LANDMARK_LOOKS;
   // longitude and latitude in degrees, distance from the Sun in light-years
   readonly galactic: readonly [longitude: number, latitude: number, distance: number];
   // in light-years, for stars and black holes the size of their glow
   readonly radius: number;
+  // for the look of the same name
+  readonly pulsar?: PulsarStyle;
   // the distance as it is told, where it is not well known
   readonly distanceText?: string;
   readonly facts: readonly Fact[];
@@ -221,6 +236,7 @@ export const LANDMARKS: readonly Landmark[] = [
   },
   {
     id: 'VelaPulsar', name: 'Vela-Pulsar', color: '#a9d4ff', look: 'pulsar', galactic: [263.55, -2.79, 936], radius: 0.5,
+    pulsar: { tiltDeg: 65, turnsPerSecond: 0.2, beamWidth: 0.1, surroundings: 'wind-nebula' },
     description: 'Der Kern des Sterns, dessen Explosion den Vela-Supernovarest hinterließ. Hier dreht er sich zum Zuschauen viel langsamer.',
     distanceText: 'rund 900 Lichtjahre',
     facts: [
@@ -230,6 +246,7 @@ export const LANDMARKS: readonly Landmark[] = [
   },
   {
     id: 'Geminga', name: 'Geminga', color: '#b8c4ff', look: 'pulsar', galactic: [195.13, 4.27, 815], radius: 0.5,
+    pulsar: { tiltDeg: 40, turnsPerSecond: 0.15, beamWidth: 0.2 },
     description: 'Einer der nächsten Pulsare. Lange war rätselhaft, was hier so stark im Gammalicht strahlt.',
     distanceText: 'rund 800 Lichtjahre',
     facts: [
@@ -240,6 +257,7 @@ export const LANDMARKS: readonly Landmark[] = [
   },
   {
     id: 'B1919', name: 'Erster Pulsar', color: '#9fe0ff', look: 'pulsar', galactic: [55.78, 3.5, 1000], radius: 0.5,
+    pulsar: { tiltDeg: 50, turnsPerSecond: 0.09, beamWidth: 0.05 },
     description:
       'PSR B1919+21, 1967 von Jocelyn Bell entdeckt. Sein Signal kam so regelmäßig, dass es im Scherz „kleine grüne Männchen“ hieß.',
     distanceText: 'grob 1 000 Lichtjahre',
@@ -250,6 +268,7 @@ export const LANDMARKS: readonly Landmark[] = [
   },
   {
     id: 'Ter5ad', name: 'Schnellster Pulsar', color: '#c4e4ff', look: 'pulsar', galactic: [3.85, 1.69, 18000], radius: 0.5,
+    pulsar: { tiltDeg: 80, turnsPerSecond: 0.45, beamWidth: 0.16 },
     description: 'PSR J1748−2446ad im Sternhaufen Terzan 5. Kein anderer bekannter Pulsar dreht sich so schnell.',
     distanceText: 'rund 18 000 Lichtjahre',
     facts: [
@@ -260,6 +279,7 @@ export const LANDMARKS: readonly Landmark[] = [
   },
   {
     id: 'B1257', name: 'Pulsar mit Planeten', color: '#a4b8ff', look: 'pulsar', galactic: [311.3, 75.41, 2300], radius: 0.5,
+    pulsar: { tiltDeg: 60, turnsPerSecond: 0.32, beamWidth: 0.09, surroundings: 'planets' },
     description: 'Bei PSR B1257+12 wurden 1992 die ersten Planeten außerhalb des Sonnensystems bestätigt.',
     distanceText: 'rund 2 300 Lichtjahre',
     facts: [
@@ -270,6 +290,7 @@ export const LANDMARKS: readonly Landmark[] = [
   },
   {
     id: 'SGR1806', name: 'SGR 1806−20', color: '#d0a0ff', look: 'pulsar', galactic: [10, -0.24, 28000], radius: 0.5,
+    pulsar: { tiltDeg: 25, turnsPerSecond: 0.06, beamWidth: 0.28, surroundings: 'magnetic-field' },
     description:
       'Ein Magnetar, ein Neutronenstern mit extrem starkem Magnetfeld. Sein Ausbruch 2004 war sogar in der Lufthülle der Erde messbar.',
     distanceText: 'geschätzt 28 000 bis 42 000 Lichtjahre',

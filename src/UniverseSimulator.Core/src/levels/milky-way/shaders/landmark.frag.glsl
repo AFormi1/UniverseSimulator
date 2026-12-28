@@ -5,6 +5,12 @@ uniform float seed, visibility, time;
 uniform int look;
 varying vec2 p;
 varying float smallness;
+// from the camera, in radii of the landmark
+varying vec3 middle, sightEnd;
+// only for a pulsar: angle between the axis and the beams, radians per second, how fast a beam widens
+uniform float beamTilt, beamSpeed, beamWidth;
+// see PULSAR_SURROUNDINGS
+uniform int surroundings;
 
 vec3 star(float d) {
   return color * (.035 / (d * d + .012)) * smoothstep(1.6, .3, d) + vec3(1.) * smoothstep(.16, .06, d);
@@ -53,19 +59,78 @@ vec3 supernovaRemnant(float d) {
   return tint * (shell * (.25 + 1.5 * threads * threads) + inside * (.08 + .5 * threads * threads * threads));
 }
 
-// two beams that sweep around like those of a lighthouse, much slower than in reality
+// how much light a soft ball adds along the line of sight, place is relative to the middle of the landmark
+float softBall(vec3 place, float width) {
+  vec3 sight = normalize(sightEnd), toBall = middle + place;
+  vec3 off = toBall - sight * dot(toBall, sight);
+  return exp(-dot(off, off) / (width * width));
+}
+
+// a cone of light from the middle outwards, dazzling for those who look right into it
+float beamLight(vec3 direction, float width, float reach) {
+  float sum = 0.;
+  for (int i = 0; i < 40; i++) {
+    float share = (float(i) + .5) / 40., along = share * share * reach, thickness = .016 + along * width;
+    sum += softBall(direction * along, thickness) * smoothstep(reach, 0., along) * share / thickness;
+  }
+  // light goes mostly forwards
+  float towardsUs = .5 - .5 * dot(direction, normalize(middle));
+  return sum * reach / 20. * mix(.25, .75, towardsUs);
+}
+
+// hot gas blown out around the equator, with a jet along the axis
+vec3 windNebula(vec3 axis, vec3 side, vec3 up) {
+  float ring = 0.;
+  for (int i = 0; i < 36; i++) {
+    float angle = float(i) / 36. * 6.2832;
+    ring += softBall((side * cos(angle) + up * sin(angle)) * .62, .1);
+  }
+  return vec3(.45, .5, 1.) * (ring * .055 + (beamLight(axis, .05, 1.) + beamLight(-axis, .05, 1.)) * .22);
+}
+
+// the closed lines of a magnetic field around its axis
+float fieldLines(vec3 axis) {
+  vec3 sight = normalize(sightEnd);
+  float nearest = dot(middle, sight), sum = 0.;
+  for (int i = 0; i < 48; i++) {
+    vec3 place = sight * (nearest + ((float(i) + .5) / 48. * 2. - 1.) * 1.2) - middle;
+    float r = length(place), along = dot(place, axis) / max(r, 1e-4);
+    float size = r / max(1. - along * along, .02), offInner = (size - .5) / .05, offOuter = (size - 1.05) / .09;
+    sum += exp(-offInner * offInner) + .6 * exp(-offOuter * offOuter);
+  }
+  return sum * .05;
+}
+
+// three planets, far too large and close
+vec3 pulsarPlanets(vec3 axis, vec3 side, vec3 up) {
+  vec3 sight = normalize(sightEnd), sum = vec3(0.);
+  float slope = dot(sight, axis);
+  vec3 crossing = sight * dot(middle, axis) / (abs(slope) < .02 ? .02 : slope) - middle;
+  for (int i = 0; i < 3; i++) {
+    float orbit = .42 + .27 * float(i), angle = time * .5 / orbit + float(i) * 2.1;
+    float offOrbit = (length(crossing) - orbit) / .012;
+    sum += vec3(.12) * exp(-offOrbit * offOrbit);
+    sum += vec3(1., .8, .6) * softBall((side * cos(angle) + up * sin(angle)) * orbit, .035);
+  }
+  return sum;
+}
+
+// Two beams from the magnetic poles sweep around like those of a lighthouse, because the poles are not on the axis the
+// star turns around. They have a direction in space, so the camera can look right into them. Much slower than in reality.
 vec3 pulsar(float d) {
-  float turn = time * 1.6 + seed;
-  // the beam is seen from the side, so it gets shorter while it points towards us or away
-  vec2 beam = vec2(cos(turn) * .9, .45 + .12 * sin(turn));
-  float reach = length(beam);
-  vec2 axis = beam / reach;
-  float along = abs(dot(p, axis)), off = abs(dot(p, vec2(-axis.y, axis.x)));
-  float width = .02 + along * .11, cone = off / width;
-  float light = exp(-cone * cone) * smoothstep(1.6 * reach, 0., along) * .9;
-  // brightest when a beam sweeps over us
-  float flash = pow(max(0., abs(sin(turn))), 24.);
-  return color * light + color * (.012 + .03 * flash) / (d * d + .012) * smoothstep(1.5, .2, d) + vec3(1.) * smoothstep(.09, .03, d);
+  mat3 toView = mat3(viewMatrix);
+  vec3 axis = normalize(vec3(sin(seed), 1.4, cos(seed * 1.7)));
+  vec3 side = normalize(cross(axis, vec3(0., 0., 1.))), up = cross(axis, side);
+  float turn = time * beamSpeed + seed;
+  vec3 beam = toView * (axis * cos(beamTilt) + (side * cos(turn) + up * sin(turn)) * sin(beamTilt));
+  axis = toView * axis;
+  side = toView * side;
+  up = toView * up;
+  vec3 light = color * (beamLight(beam, beamWidth, 1.6) + beamLight(-beam, beamWidth, 1.6));
+  if (surroundings == 1) light += windNebula(axis, side, up);
+  else if (surroundings == 2) light += pulsarPlanets(axis, side, up);
+  else if (surroundings == 3) light += color * fieldLines(beam) * (.8 + .3 * sin(time * 7.) * sin(time * 2.3));
+  return light + color * .014 / (d * d + .012) * smoothstep(1.5, .2, d) + vec3(1.) * smoothstep(.07, .02, d);
 }
 
 vec3 planetaryNebula(float d) {

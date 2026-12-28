@@ -35,6 +35,17 @@ const OPEN_VIEW_HEIGHT = 0.5;
 
 // shows the nearest stars, from closer up the view belongs to the solar system
 const SUN_VIEW_DISTANCE = 0.05;
+// 100 000 years per second, otherwise the galaxy would whirl around a single object
+const LANDMARK_RATE_INDEX = 1;
+// A neighbour galaxy between the camera and what it looks at fades out, it would cover the Milky Way. The values are
+// its distance to the camera, as a share of the camera distance.
+const NEIGHBOUR_HIDDEN_DISTANCE = 0.75;
+const NEIGHBOUR_SHOWN_DISTANCE = 1.05;
+// The pictures are flat, so one that the camera is inside of would only cover everything. The values are distances to
+// its middle in radii, a little of it stays.
+const SURROUNDING_DIMMED_DISTANCE = 1;
+const SURROUNDING_SHOWN_DISTANCE = 2.5;
+const SURROUNDING_SHARE = 0.08;
 // one landmark stands for both stars
 const ALPHA_CENTAURI_HIPPARCOS_IDS = [71681, 71683];
 const Y_AXIS = new Vector3(0, 1, 0);
@@ -134,7 +145,18 @@ export async function createMilkyWay(): Promise<Level> {
     const viewHeightThere =
       2 * sunPosition.distanceTo(frame.camera.position) * Math.tan((frame.camera.fov / 2) * DEG_TO_RAD);
     const separation = label.position.distanceTo(sunPosition) / viewHeightThere;
-    return MathUtils.smoothstep(separation, LANDMARK_HIDDEN_SEPARATION, LANDMARK_SHOWN_SEPARATION);
+    const ownDistance = label.position.distanceTo(frame.camera.position);
+    const outsideShare = MathUtils.smoothstep(
+      ownDistance / label.radius,
+      SURROUNDING_DIMMED_DISTANCE,
+      SURROUNDING_SHOWN_DISTANCE,
+    );
+    const visibility =
+      MathUtils.smoothstep(separation, LANDMARK_HIDDEN_SEPARATION, LANDMARK_SHOWN_SEPARATION) *
+      mix(SURROUNDING_SHARE, 1, outsideShare);
+    if (landmark.look !== 'galaxy') return visibility;
+    const nearness = ownDistance / (frame.cameraDistance || 1);
+    return visibility * MathUtils.smoothstep(nearness, NEIGHBOUR_HIDDEN_DISTANCE, NEIGHBOUR_SHOWN_DISTANCE);
   }
 
   return {
@@ -151,6 +173,7 @@ export async function createMilkyWay(): Promise<Level> {
     timeline: GALAXY_TIMELINE,
     labels: [...[...landmarks.values()].map(({ label }) => label), ...armLabels.map(({ label }) => label)],
 
+    rateIndexFor: (id) => (id === null || id === CENTER_ID ? GALAXY_TIMELINE.initialRateIndex : LANDMARK_RATE_INDEX),
     galacticFrame: () => new Quaternion().setFromAxisAngle(Y_AXIS, rotation),
     lightYearsAt: toLightYears,
     radiusAt: lightYears,

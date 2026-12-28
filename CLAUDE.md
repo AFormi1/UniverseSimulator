@@ -75,7 +75,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Jede `timeline` hat ihre eigene Uhr** (mit Tempostufen und Anzeige). `app.ts` merkt sich den Stand beim Wechsel. Milchstraße und `cosmos` teilen sich eine, damit sich beim Zoomen nichts verdreht.
 - **Bereiche sind Zoomstufen**, keine Ebenen: Im logarithmischen Maßstab passt auch das Universum in die Szene. Beim Zoomen wechselt der Bereich von selbst (`followRegion` in `app.ts`), bei 1:1 gibt es nur das Sonnensystem.
 - **Details hängen am Zoom:** `isWorthShowing` zeigt Monde und Namen erst, wenn sie am Bildschirm weit genug auseinander liegen. Alle Monde haben dieselbe Zoomgrenze (`MAX_MOON_VIEW_DISTANCE`), egal was gewählt ist.
-- **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`.
+- **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`. Ein begonnener Zoom behält sein Ziel, auch wenn der Zeiger etwas wackelt (`APPROACH_TOLERANCE`). Ist das Ziel groß im Bild, steht sein Name darüber.
 - **Blick von innen** (`insideTargetId`): Kamera im Mittelpunkt, Körper ausgeblendet, Zoom ändert das Sichtfeld. Nur mit echten Abständen (Maßstab 1 oder 2), weil sonst die Richtungen nicht stimmen. Ohne „Mitdrehen“ stehen die Sterne fest, mit dreht sich der Himmel, höchstens 1 Stunde pro Sekunde.
 - **Mein Himmel** (`lookMode` = `horizon`, nur Erde): Blick vom eigenen Ort mit Boden, Tageslicht und Himmelsrichtungen. Die Richtungen liefert `horizon-frame.ts` über Astronomy Engine. Sterne bleiben absichtlich auch am Tag sichtbar. Der Ort (`engine/place.ts`) wird aus der Zeitzone geschätzt oder vom Nutzer gesetzt und nur im Browser gespeichert.
 - **Orbits hängen am Zoom:** `orbitOpacity` blendet sie nah an einem Körper aus und wenn sie am Bildschirm winzig sind.
@@ -99,14 +99,17 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 ### Reisen
 
-- **Ablauf** (`engine/journey.ts`): Station für Station, 6 Sekunden Halt. Jede eigene Bewegung (Ziehen, Zoomen, anderes Ziel) hält die Reise an, „Fortsetzen“ macht weiter.
-- **Flug** (`travelTo` in `app.ts`): sucht mit `findPassageRoute` den Weg durch die Ebenen und nutzt dieselben `PASSAGES` wie der Zoom. Die Flugbahn aus `zoom-path.ts` zoomt bei weiten Wegen von selbst hinaus und wieder hinein.
+- **Ablauf** (`engine/journey.ts`): Station für Station, rund 6 Sekunden je Station. Die Kamera steht dabei nie still, sie zoomt und dreht langsam weiter (`advanceDrift` in `camera-rig.ts`). Jede eigene Bewegung (Ziehen, Zoomen, anderes Ziel) hält die Reise an, „Fortsetzen“ macht weiter.
+- **Flug** (`travelTo` in `app.ts`): sucht mit `findPassageRoute` den Weg durch die Ebenen und nutzt dieselben `PASSAGES` wie der Zoom. Die Flugbahn aus `zoom-path.ts` zoomt bei weiten Wegen von selbst hinaus und wieder hinein. Das Tempo (`TRAVEL_SPEED`) bleibt über Ebenenwechsel gleich.
+- **Ohne Ruckeln:** `prepareLevel` in `app.ts` lädt die nächsten Ebenen samt Shadern vor dem Abflug. Beim Überblenden zoomt das alte Bild mit (`followZoom` in `dissolve.ts`), sonst sieht es nach einem Hänger aus.
+- **Zeit:** Jede Station stellt das passende Tempo ein (`rateIndexFor` der Ebene). Ob die Zeit läuft oder steht, bleibt während der Reise wie es war.
 - **Fertige Reisen** stehen in `levels/journeys.ts`, Stationen als `Ebene/Ziel`.
 - **Eigene Reise** (`ui/route-planner.ts`): kennt alles, was die Suche kennt, gespeichert nur für die Sitzung (`sessionStorage`).
 
 ### Milchstraße
 
 - **Eigene Ebene mit echten Abständen:** 1 Einheit = 1000 Lichtjahre, Zentrum im Ursprung, Sonne auf der negativen x-Achse, y zum galaktischen Nordpol. Umrechnungen nur in `coordinates.ts`.
+- **Flache Bilder** (`visibilityOf`): Nebel sind flach und immer zum Betrachter gedreht. Darum verblassen sie, wenn die Kamera drinnen ist, und die Magellanschen Wolken, wenn sie vor der Milchstraße stehen. Pulsare sind räumlich gerechnet (`pulsar` in `landmark.frag.glsl`), man kann in ihren Strahl schauen. Ihre Unterschiede stehen in `landmarks.ts` unter `pulsar`.
 - **Drehung:** Alles dreht sich starr, einmal in 230 Mio. Jahren (`timeline.ts`). Das ist vereinfacht und steht so im Zeitreise-Dialog.
 - **`galaxy-map.ts` ist die Quelle für das Aussehen:** Dichte alter Sterne, junger Sterne und Staub von oben, aus den Armen in `data/spiral-arms.ts`. Nebelschein, Sterne und rosa Wolken richten sich danach.
 - **Nebelschein** (`objects/haze.ts`) wird je Bildpunkt entlang des Blicks aufsummiert, in kleinerer Auflösung. Die Helligkeit regelt `updateObjects`, damit Zentrum und Kante nicht überstrahlen.
@@ -214,7 +217,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Kosmisches Netz: Nur rund ein Fünftel des Himmels ist gemessen (SDSS, Rotverschiebung bis 0,25), der Rest ist erfunden. Gezeigt wird eine gleichmäßige Auswahl.
 - Beobachtbares Universum: Nur rund ein Viertel des Himmels ist nach Quasaren abgesucht, der Rest ist erfunden. Wie viele in welcher Entfernung zu sehen sind, hängt auch davon ab, wonach SDSS gesucht hat.
 - „Mein Himmel“ rechnet vom Erdmittelpunkt aus: Der Mond kann bis etwa 1° abweichen, die Lichtbrechung der Luft fehlt.
-- Supernova-Reste, Pulsare und planetarische Nebel: Ort und Größe gemessen (gerundet), Aussehen illustrativ. Pulsare drehen sich viel langsamer als echt, Eta Carinae steht in der Mitte des Carinanebels.
+- Supernova-Reste, Pulsare und planetarische Nebel: Ort und Größe gemessen (gerundet), Aussehen illustrativ. Pulsare drehen sich viel langsamer als echt, Länge, Breite und Neigung ihrer Strahlen sind erfunden, ihre Planeten viel zu groß und zu nah gezeichnet. Eta Carinae steht in der Mitte des Carinanebels.
 - Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
 ## Testen

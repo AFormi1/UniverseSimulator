@@ -158,6 +158,8 @@ export interface Level {
   readonly timeline: Timeline;
   readonly labels: readonly LevelLabel[];
 
+  // Index into the rates of the timeline at which a target is good to watch, null stands for a whole region.
+  rateIndexFor(targetId: string | null): number;
   updatePositions(timeMs: number): void;
   // turns galactic directions into the scene: x to the galactic centre, y to the north pole of the galaxy
   galacticFrame(): Quaternion;

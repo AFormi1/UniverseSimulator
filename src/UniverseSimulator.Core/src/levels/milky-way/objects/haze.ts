@@ -49,7 +49,10 @@ export function createHaze(scene: Scene, map: GalaxyMap, viewHeight: { value: nu
     lens: { value: lens },
     exposure,
   };
-  addObject(hazeScene, new Mesh(screen, createMaterial(vertexShader, fragmentShader, uniforms, options)));
+  const hazeMaterial = createMaterial(vertexShader, fragmentShader, uniforms, options);
+  addObject(hazeScene, new Mesh(screen, hazeMaterial));
+  // never drawn, but this way the large shader is compiled ahead together with the scene
+  addObject(scene, new Mesh(screen, hazeMaterial)).visible = false;
 
   const blendMaterial = createMaterial(vertexShader, blendFragmentShader, { haze: { value: target.texture } }, options);
   const picture = addObject(scene, new Mesh(screen, blendMaterial));

@@ -25,6 +25,9 @@ const AU = lightYears(1 / LIGHT_YEAR_AU);
 const REGION = { ...ALPHA_CENTAURI_REGION, radius: 27 * AU };
 // the middle between A and B, not a target of its own
 const HOME_ID = 'center';
+// 1 year per second for the two stars, 1 day for the planet, which needs 11 days for a turn
+const PAIR_RATE_INDEX = 7;
+const PLANET_RATE_INDEX = 4;
 const ORBIT_SEGMENTS = 256;
 // a planet that turns faster than this per second only flickers
 const MAX_TURNS_PER_SECOND = 2;
@@ -138,8 +141,7 @@ export function createAlphaCentauri(galaxy: Level): Level {
     timeline: {
       range: { minMs: Date.UTC(1600, 0, 1), maxMs: Date.UTC(2400, 0, 1) },
       rates: CALENDAR_RATES,
-      // 1 year per second
-      initialRateIndex: 7,
+      initialRateIndex: PAIR_RATE_INDEX,
       hasCalendar: true,
       moments: HISTORIC_MOMENTS,
       note: REGION.note ?? '',
@@ -148,6 +150,7 @@ export function createAlphaCentauri(galaxy: Level): Level {
     },
     labels: [...[...members.values()].map(({ label }) => label), sunLabel],
 
+    rateIndexFor: (id) => (id === PROXIMA.id || id === PLANET.id ? PLANET_RATE_INDEX : PAIR_RATE_INDEX),
     updatePositions(timeMs) {
       // the galaxy stands still during a few centuries
       galaxy.updatePositions(Date.now());

@@ -1,7 +1,7 @@
 import { MathUtils, Scene, SphereGeometry, Vector3 } from 'three';
 import { CALENDAR_RATES } from '../../engine/clock';
 import type { Level, LevelFrame, LevelLabel } from '../../engine/level';
-import { DEG_TO_RAD, mix } from '../../engine/math';
+import { DAY_MS, DEG_TO_RAD, mix } from '../../engine/math';
 import { prefersReducedMotion } from '../../engine/motion';
 import { formatDate, formatWeekdayTime } from '../../ui/format';
 import { LIGHT_YEAR_AU } from '../shared/units';
@@ -47,6 +47,9 @@ const ORBITS_SHOWN_DISTANCE = 1;
 // sizes of an orbit, as a share of the view height, between which it appears
 const ORBIT_HIDDEN_SIZE = 0.02;
 const ORBIT_SHOWN_SIZE = 0.06;
+// the fastest spin that is good to watch from close by
+const MAX_WATCHED_TURNS_PER_SECOND = 0.12;
+const INITIAL_RATE_INDEX = 4;
 // a focused body further from the middle than this share of the camera distance has been moved away by the user
 const MAX_CENTERED_OFFSET = 0.3;
 
@@ -242,7 +245,7 @@ export function createSolarSystem(): Level {
     timeline: {
       range: TIME_RANGE,
       rates: CALENDAR_RATES,
-      initialRateIndex: 4,
+      initialRateIndex: INITIAL_RATE_INDEX,
       hasCalendar: true,
       describe: (timeMs) => ({ title: formatDate(timeMs), detail: formatWeekdayTime(timeMs) }),
       moments: HISTORIC_MOMENTS,
@@ -252,6 +255,15 @@ export function createSolarSystem(): Level {
     },
     labels: [...[...states.values()].map((state) => state.label), ...distanceRings.labels, ...horizon.labels, ...skyMap.labels],
 
+    rateIndexFor(id) {
+      if (id === null) return INITIAL_RATE_INDEX;
+      const { body } = findState(states, id);
+      const { rotation } = body.parentId ? findState(states, body.parentId).body : body;
+      if (!rotation || rotation.source === 'locked') return INITIAL_RATE_INDEX;
+      const maxSecondsPerSecond = (MAX_WATCHED_TURNS_PER_SECOND * rotation.periodDays * DAY_MS) / 1e3;
+      const tooFastIndex = CALENDAR_RATES.findIndex(({ secondsPerSecond }) => secondsPerSecond > maxSecondsPerSecond);
+      return Math.min(INITIAL_RATE_INDEX, tooFastIndex - 1);
+    },
     galacticFrame: () => GALACTIC_FRAME,
     lightYearsAt: (radius) => DisplayScale.radiusAuAt(radius) / LIGHT_YEAR_AU,
     radiusAt: (lightYears) => scale.distance(lightYears * LIGHT_YEAR_AU),

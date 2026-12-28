@@ -49,7 +49,7 @@ const OBJECTS: readonly Omit<CosmosTarget, 'look' | 'isDrawnElsewhere'>[] = [
   },
   {
     id: BACKGROUND_ID, regionId: UNIVERSE_REGION_ID, name: 'Hintergrundstrahlung', color: '#ffb35c', galactic: [0, 0, 0],
-    radius: BACKGROUND_RADIUS, closeUpRadii: 2.4,
+    radius: BACKGROUND_RADIUS, closeUpRadii: 3.7,
     description:
       'Das älteste Licht, das es gibt: das Nachglühen des Urknalls. Es kommt von überall her. Die Flecken sind winzige Unterschiede, aus denen später Galaxien wurden. „Von hier aus umsehen“ zeigt sie so, wie wir sie am Himmel sehen würden.',
     distanceText: 'rundum, heute rund 45 Mrd. Lichtjahre',

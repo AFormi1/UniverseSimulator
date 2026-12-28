@@ -1,10 +1,9 @@
-import { Vector3, type Quaternion, type WebGLRenderer } from 'three';
+import { Vector3, WebGLRenderTarget, type Quaternion, type WebGLRenderer } from 'three';
 import {
   CameraRig,
   FLAT_POLAR_ANGLE,
   OVERVIEW_AZIMUTH,
   OVERVIEW_POLAR_ANGLE,
-  type TravelLeg,
 } from './engine/camera-rig';
 import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
@@ -51,6 +50,11 @@ const LEVEL_FADE_MS = 450;
 const MAX_PASSAGE_OFFSET = 0.2;
 // the next level is loaded when the view has to grow this many times to get there
 const PRELOAD_GROWTH = 2000;
+// The target moves to the middle while zooming in, so the pointer is soon somewhere else. A hand is never quite still,
+// up to this many pixels it still means the same target.
+const APPROACH_TOLERANCE = 60;
+// between the controls at the top and a name below them
+const LABEL_TOP_GAP = 16;
 // how far a journey goes beyond the edge of a passage
 const GATE_MARGIN = 1.02;
 
@@ -106,6 +110,7 @@ export function startApp(
   // the last fade to another level
   let levelChange: Promise<unknown> = Promise.resolve();
   let preloadedLevelId: string | null = null;
+  const preparedLevels = new Map<string, Promise<Level>>();
   // a flight has just ended, so a passage goes on with one
   let hasLanded = false;
   // the level at its end is still being loaded
@@ -116,23 +121,24 @@ export function startApp(
   let height = 1;
   let lastFrameMs = performance.now();
   let lastCardRefreshMs = 0;
-  // what zooming in leads to, kept until the pointer moves because the picture moves below it
+  let labelTopInset = 0;
+  // what zooming in leads to, see APPROACH_TOLERANCE
   let approach: (ScreenPoint & { targetId: string | null }) | null = null;
   // restored when the camera leaves the inside of a body
   let outsideView: Pick<AppState, 'scaleMode' | 'dimension'> | null = null;
 
   let regionsBySize: Region[];
 
-  const findRegion = (id: string): Region => {
-    const region = level.regions.find((candidate) => candidate.id === id);
+  const findRegion = (id: string, { regions } = level): Region => {
+    const region = regions.find((candidate) => candidate.id === id);
     if (!region) throw new Error(`Unknown region: ${id}`);
     return region;
   };
 
-  const overviewPose = (regionId: string): Pose => ({
-    distance: rig.overviewDistance(findRegion(regionId).radius),
+  const overviewPose = (regionId: string, ofLevel = level): Pose => ({
+    distance: rig.overviewDistance(findRegion(regionId, ofLevel).radius),
     polarAngle: OVERVIEW_POLAR_ANGLE,
-    azimuth: findRegion(regionId).overviewAzimuth ?? OVERVIEW_AZIMUTH,
+    azimuth: findRegion(regionId, ofLevel).overviewAzimuth ?? OVERVIEW_AZIMUTH,
   });
 
   // The regions change halfway between their overviews. A focused target may belong to a larger one.
@@ -157,8 +163,8 @@ export function startApp(
 
   const focusAnchor = () => level.anchorOf(state.focusId, rig.distance);
 
-  const targetPose = (id: string) =>
-    level.closeUpPose(id, { azimuth: rig.azimuth, isNarrow: width < NARROW_WIDTH });
+  const targetPose = (id: string, ofLevel = level): Pose =>
+    ofLevel.closeUpPose(id, { azimuth: rig.azimuth, isNarrow: width < NARROW_WIDTH });
 
   // the region that shows a target from close by
   const regionIdOf = (targetId: string): string => regionIdAt(targetPose(targetId).distance, targetId);
@@ -220,9 +226,9 @@ export function startApp(
   }
 
   // resolves on landing
-  function travelToPose(pose: Pose, leg: TravelLeg): Promise<void> {
+  function travelToPose(pose: Pose, followingLength = 0): Promise<void> {
     approach = null;
-    return new Promise((resolve) => rig.travelTo(poseInDimension(pose), focusAnchor(), leg, resolve));
+    return new Promise((resolve) => rig.travelTo(poseInDimension(pose), focusAnchor(), followingLength, resolve));
   }
 
   function showInstantly({ scaleMode, dimension }: Pick<AppState, 'scaleMode' | 'dimension'>): void {
@@ -336,9 +342,12 @@ export function startApp(
     approach = null;
     const { timeMs, isPlaying, rateIndex } = state;
     clocks.set(level.timeline, { timeMs, isPlaying, rateIndex });
+    // a journey neither starts nor stops the time
+    const isPlayingNext = journeyPlayer.isRunning ? { isPlaying } : {};
     level = newLevel;
     Object.assign(state, {
       ...(clocks.get(level.timeline) ?? createClock(level.timeline)),
+      ...isPlayingNext,
       focusId: level.homeTargetId,
       cardTargetId: level.homeTargetId,
       isTargetFocused: false,
@@ -364,7 +373,7 @@ export function startApp(
   // goes on in another level with the same view of the sky, as if both were one
   function continueIn(newLevel: Level, { toTargetId, isInward }: Passage): void {
     renderer.render(level.scene, rig.camera);
-    dissolve();
+    dissolve.start(rig.screenCenterY);
     const orientation = level.galacticFrame().clone().invert().multiply(rig.camera.quaternion);
     const lightYears = level.lightYearsAt(rig.viewRadius);
     const isCardOpen = state.card !== null;
@@ -438,12 +447,34 @@ export function startApp(
     }
   }
 
+  // Loads a level and gets its shaders and data onto the graphics card, so that the first picture of it does not stall.
+  async function buildPreparedLevel(levelId: string): Promise<Level> {
+    const newLevel = await loadLevel(levelId);
+    await renderer.compileAsync(newLevel.scene, rig.camera);
+    const target = new WebGLRenderTarget(1, 1);
+    renderer.setRenderTarget(target);
+    renderer.render(newLevel.scene, rig.camera);
+    renderer.setRenderTarget(null);
+    target.dispose();
+    return newLevel;
+  }
+
+  function prepareLevel(levelId: string): Promise<Level> {
+    const known = preparedLevels.get(levelId);
+    if (known) return known;
+    const prepared = buildPreparedLevel(levelId);
+    preparedLevels.set(levelId, prepared);
+    // the next call tries again
+    prepared.catch(() => preparedLevels.delete(levelId));
+    return prepared;
+  }
+
   function preloadNextLevel(lightYears: number): void {
     const levelId = passagesAt(lightYears * PRELOAD_GROWTH)[0]?.toLevelId;
     if (!levelId || levelId === preloadedLevelId) return;
     preloadedLevelId = levelId;
     // an error shows up when the level is really needed
-    loadLevel(levelId).then(({ scene }) => renderer.compileAsync(scene, rig.camera), () => (preloadedLevelId = null));
+    prepareLevel(levelId).catch(() => (preloadedLevelId = null));
   }
 
   // zooming on leads from one level to the next
@@ -506,6 +537,24 @@ export function startApp(
     else showRegion(link.id, options);
   }
 
+  // of the way from a passage to a stop in the level behind it
+  function lengthFromGate(
+    nextLevel: Level,
+    { toTargetId }: Passage,
+    lightYears: number,
+    targetId: string | undefined,
+    regionId: string,
+  ): number {
+    const isRegionThere = nextLevel.regions.some(({ id }) => id === regionId);
+    const pose = targetId
+      ? targetPose(targetId, nextLevel)
+      : overviewPose(isRegionThere ? regionId : nextLevel.homeRegionId, nextLevel);
+    const moved = nextLevel
+      .anchorOf(toTargetId, 0)
+      .distanceTo(nextLevel.anchorOf(targetId ?? nextLevel.homeTargetId, 0));
+    return rig.travelPath(moved, rig.distanceFor(nextLevel.radiusAt(lightYears)), pose.distance).length;
+  }
+
   // Flies to a stop of a journey, through other levels where needed. Goes no further once it is not current any more.
   async function travelTo(stop: SearchEntry, isCurrent: () => boolean): Promise<void> {
     await levelChange;
@@ -516,8 +565,9 @@ export function startApp(
         isInward && fromLevelId === stop.levelId && aroundTargetId === stop.targetId,
     );
     const route = findPassageRoute(passages, level.id, inside?.toLevelId ?? stop.levelId);
-    const nextLevels = await Promise.all(route.map(({ toLevelId }) => loadLevel(toLevelId)));
+    const nextLevels = await Promise.all(route.map(({ toLevelId }) => prepareLevel(toLevelId)));
     if (!isCurrent()) return;
+    const targetId = inside ? undefined : stop.targetId;
     resetViewpoint();
     // the only scale that leads from level to level
     showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
@@ -529,18 +579,21 @@ export function startApp(
       const lightYears = passage.isInward ? passage.maxLightYears / GATE_MARGIN : passage.minLightYears * GATE_MARGIN;
       const { polarAngle, azimuth } = rig;
       const distance = rig.distanceFor(level.radiusAt(lightYears));
-      await travelToPose({ distance, polarAngle, azimuth }, { isFirst: index === 0, isLast: false });
+      const nextLevel = nextLevels[index];
+      // it has to slow down early if the rest of the way is short
+      const followingLength =
+        index + 1 < route.length ? Infinity : lengthFromGate(nextLevel, passage, lightYears, targetId, stop.id);
+      await travelToPose({ distance, polarAngle, azimuth }, followingLength);
       if (!isCurrent()) return;
-      continueIn(nextLevels[index], passage);
+      continueIn(nextLevel, passage);
     }
-    const targetId = inside ? undefined : stop.targetId;
     const regionId = targetId ? regionIdOf(targetId) : inside ? level.homeRegionId : stop.id;
     state.focusId = targetId ?? level.homeTargetId;
     state.isTargetFocused = targetId !== undefined;
     state.regionId = regionId;
+    state.rateIndex = Math.sign(state.rateIndex || 1) * level.rateIndexFor(targetId ?? null);
     refresh();
-    const pose = targetId ? targetPose(targetId) : overviewPose(regionId);
-    await travelToPose(pose, { isFirst: route.length === 0, isLast: true });
+    await travelToPose(targetId ? targetPose(targetId) : overviewPose(regionId));
     if (!isCurrent()) return;
     state.card = targetId ? 'target' : 'region';
     state.cardTargetId = state.focusId;
@@ -549,7 +602,7 @@ export function startApp(
 
   // zooming in or out leads from one region to the next
   function followRegion(): void {
-    if (rig.isFlying) return;
+    if (rig.isFlying || journeyPlayer.isRunning) return;
     const regionId = regionIdAt(rig.distance);
     if (regionId === state.regionId) return;
     state.regionId = regionId;
@@ -587,7 +640,12 @@ export function startApp(
   }
 
   function pointedTargetId(pointer: ScreenPoint): string | null {
-    if (approach?.x !== pointer.x || approach.y !== pointer.y) {
+    const isSameTarget =
+      approach !== null &&
+      // on the way to the selected target nothing that passes below the pointer gets in between
+      (approach.targetId !== null || state.card === 'target') &&
+      Math.hypot(approach.x - pointer.x, approach.y - pointer.y) < APPROACH_TOLERANCE;
+    if (!approach || !isSameTarget) {
       approach = { ...pointer, targetId: labels.pick(pointer.x, pointer.y) };
     }
     return approach.targetId;
@@ -596,9 +654,14 @@ export function startApp(
   // zooming in leads to the object under the pointer or else to the selected one
   function zoom(factor: number, pointer?: ScreenPoint): void {
     journeyPlayer.pause();
+    if (factor >= 1 || rig.isInside) {
+      approach = null;
+      rig.zoom(factor);
+      return;
+    }
     const selectedId = state.card === 'target' ? state.cardTargetId : null;
     const targetId = (pointer && pointedTargetId(pointer)) ?? selectedId;
-    if (factor >= 1 || rig.isInside || targetId === null) {
+    if (targetId === null) {
       rig.zoom(factor);
       return;
     }
@@ -694,7 +757,7 @@ export function startApp(
     if (advanceTime(state, deltaSeconds, level.timeline)) {
       // the scene still shows the end, which fades into the start
       renderer.render(level.scene, rig.camera);
-      dissolve();
+      dissolve.start(rig.screenCenterY);
     }
     rig.advanceTransition(nowMs);
     level.updatePositions(state.timeMs);
@@ -705,6 +768,7 @@ export function startApp(
     const frameOfView = lookFrame();
     if (frameOfView) rig.updateLookFrame(frameOfView);
     rig.update(deltaSeconds, minDistance, level.maxDistance);
+    dissolve.followZoom(rig.distance);
     followRegion();
     sharedUniforms.time.value = (nowMs / 1e3) % 1e4;
     sharedUniforms.org.value.copy(rig.origin);
@@ -722,12 +786,18 @@ export function startApp(
       cameraDistance: rig.isInside ? 0 : rig.distance,
     });
     renderer.render(level.scene, rig.camera);
-    labels.draw(rig.camera, width, height, state.focusId);
+    labels.draw(rig.camera, { width, height, topInset: labelTopInset, focusId: state.focusId });
     if (nowMs - lastCardRefreshMs > CARD_REFRESH_MS) {
       lastCardRefreshMs = nowMs;
       refreshLive();
     }
     followLevel();
+  }
+
+  function updateLabelInset(): void {
+    // 0 for those that are hidden
+    const bottoms = ['#top', '#viewpoint', '#journey'].map((id) => query(id).offsetTop + query(id).offsetHeight);
+    labelTopInset = Math.max(...bottoms) + LABEL_TOP_GAP;
   }
 
   function resize(): void {
@@ -740,6 +810,7 @@ export function startApp(
     const cardHeight = isNarrow && state.card ? query('#card').offsetHeight : 0;
     const controlsInset = dockHeight + cardHeight - (isNarrow ? 110 : 50);
     rig.resize(width, height, fullPicture.isOn ? 0 : controlsInset);
+    updateLabelInset();
   }
 
   function togglePlay(): void {
@@ -843,7 +914,10 @@ export function startApp(
   const journeyPlayer = createJourneyPlayer({
     travelTo,
     stopTravelling: () => rig.cancelFlight(focusAnchor()),
-    onChange: () => journeyBar.refresh(journeyPlayer.state),
+    onChange() {
+      journeyBar.refresh(journeyPlayer.state);
+      updateLabelInset();
+    },
     onFinish: () => showToast('Ende der Reise'),
     onError(error) {
       showToast('Hier geht es gerade nicht weiter. Bitte noch einmal versuchen.');
@@ -885,6 +959,7 @@ export function startApp(
   });
   attachPointerInput(canvas, {
     startDrag() {
+      approach = null;
       journeyPlayer.pause();
       rig.cancelFlight(focusAnchor());
     },

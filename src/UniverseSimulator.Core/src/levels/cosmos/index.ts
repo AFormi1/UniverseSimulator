@@ -196,9 +196,11 @@ export async function createCosmos(milkyWay: Level): Promise<Level> {
     homeTargetId: MILKY_WAY_ID,
     regions: COSMOS_REGIONS,
     homeRegionId: LOCAL_GROUP_REGION.id,
-    maxDistance: 200e6,
+    // leaves room for a journey that goes on at the edge
+    maxDistance: 260e6,
     labels: [...[...sceneTargets.values()].map(({ label }) => label), ...distanceRings.labels],
 
+    rateIndexFor: () => milkyWay.timeline.initialRateIndex,
     updatePositions(timeMs) {
       milkyWay.updatePositions(timeMs);
       // illustrative, as fast as the Milky Way

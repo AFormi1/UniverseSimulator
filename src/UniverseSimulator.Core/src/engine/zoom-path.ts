@@ -1,7 +1,8 @@
 // Zooms out, moves over and zooms in again so that the picture always seems to change at the same speed.
 // From "Smooth and efficient zooming and panning", van Wijk and Nuij 2003.
 
-const CURVATURE = Math.SQRT2;
+// zooming alone, the logarithm of the view changes by this much per length
+export const CURVATURE = Math.SQRT2;
 // as a share of the view, below it the path only zooms
 const MIN_MOVE = 1e-6;
 
