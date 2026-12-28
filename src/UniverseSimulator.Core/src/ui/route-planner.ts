@@ -1,7 +1,7 @@
 import { stopKeyOf, type Journey } from '../engine/journey';
 import type { SearchEntry } from '../engine/level';
 import { onClick, query } from './dom';
-import { createDot, createEntryButton, findEntries } from './entry-search';
+import { createDot, findEntries, showEntries } from './entry-search';
 
 interface RoutePlannerOptions {
   loadEntries(): Promise<readonly SearchEntry[]>;
@@ -139,25 +139,7 @@ export function createRoutePlanner(options: RoutePlannerOptions): RoutePlanner {
     stopList.scrollTop = stopList.scrollHeight;
   }
 
-  function showPlaces(): void {
-    const groups = new Map<string, HTMLElement[]>();
-    const found = findEntries(entries, input.value);
-    for (const entry of found) {
-      const groupName = entry.parentName || 'Ganze Bereiche';
-      const buttons = groups.get(groupName) ?? [];
-      buttons.push(createEntryButton(entry, '+', () => addStop(entry)));
-      groups.set(groupName, buttons);
-    }
-    placeList.replaceChildren(
-      ...[...groups].flatMap(([groupName, buttons]) => {
-        const title = document.createElement('h3');
-        title.textContent = groupName;
-        return [title, ...buttons];
-      }),
-    );
-    if (!found.length) placeList.textContent = 'Nichts gefunden.';
-    placeList.scrollTop = 0;
-  }
+  const showPlaces = (): void => showEntries(placeList, entries, input.value, { remark: '+', pick: addStop });
 
   input.addEventListener('input', showPlaces);
   query('#planner form').addEventListener('submit', (event) => {

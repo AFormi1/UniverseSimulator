@@ -771,6 +771,8 @@ export function startApp(
     dissolve.followZoom(rig.distance);
     followRegion();
     sharedUniforms.time.value = (nowMs / 1e3) % 1e4;
+    const playDirection = Math.sign(timeRate(state, level.timeline.rates));
+    sharedUniforms.playTime.value = (sharedUniforms.playTime.value + playDirection * deltaSeconds) % 1e4;
     sharedUniforms.org.value.copy(rig.origin);
     level.updateObjects({
       timeMs: state.timeMs,

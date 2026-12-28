@@ -62,42 +62,42 @@ export const EARTH_ID = 'Earth';
 
 export const BODIES: readonly CelestialBody[] = [
   {
-    id: SUN_ID, name: 'Sonne', color: '#ffd27a', radiusKm: 695700, overviewSize: 1.9,
+    id: SUN_ID, name: 'Sonne', type: 'Stern', color: '#ffd27a', radiusKm: 695700, overviewSize: 1.9,
     orbit: { source: 'fixed' },
     rotation: { source: 'engine', periodDays: 25.38 },
     surface: 'star', palette: ['#ff8a1f', '#ffd97a', '#fff3cf'], patternScale: 5,
     description: 'Unser Stern. In ihr stecken 99,8 % der Masse des ganzen Systems.',
   },
   {
-    id: 'Mercury', name: 'Merkur', color: '#b9a797', radiusKm: 2439.7, overviewSize: 0.2, periodDays: 87.969,
+    id: 'Mercury', name: 'Merkur', type: 'Planet', color: '#b9a797', radiusKm: 2439.7, overviewSize: 0.2, periodDays: 87.969,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 58.6462 },
     surface: 'rock', palette: ['#5f554d', '#a79788', '#d9cbbb'], patternScale: 4,
     description: 'Der schnellste Planet: Ein Jahr dauert nur 88 Tage.',
   },
   {
-    id: 'Venus', name: 'Venus', color: '#f0d49a', radiusKm: 6051.8, overviewSize: 0.34, periodDays: 224.701,
+    id: 'Venus', name: 'Venus', type: 'Planet', color: '#f0d49a', radiusKm: 6051.8, overviewSize: 0.34, periodDays: 224.701,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 243.0185 },
     surface: 'gas', palette: ['#c99a55', '#efd9a4', '#fff2d0'], patternScale: 2.2,
     description: 'Heißester Planet, rund 465 °C unter dichten Wolken.',
   },
   {
-    id: EARTH_ID, name: 'Erde', color: '#6fb4ff', radiusKm: 6371, overviewSize: 0.36, periodDays: 365.256,
+    id: EARTH_ID, name: 'Erde', type: 'Planet', color: '#6fb4ff', radiusKm: 6371, overviewSize: 0.36, periodDays: 365.256,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 0.99727 },
     surface: 'earth', palette: ['#3d7fd6', '#ffffff', '#ffffff'], patternScale: 3,
     description: 'Zuhause. Tag, Nacht und Drehung entsprechen dem gewählten Zeitpunkt.',
   },
   {
-    id: 'Mars', name: 'Mars', color: '#ff8a5c', radiusKm: 3389.5, overviewSize: 0.26, periodDays: 686.98,
+    id: 'Mars', name: 'Mars', type: 'Planet', color: '#ff8a5c', radiusKm: 3389.5, overviewSize: 0.26, periodDays: 686.98,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 1.02596 },
     surface: 'rock', palette: ['#6e3320', '#c8683a', '#eeb283'], patternScale: 2.6, hasPolarCap: true,
     description: 'Der Rote Planet. Etwa alle 26 Monate kommt er uns besonders nahe.',
   },
   {
-    id: 'Ceres', name: 'Ceres', color: '#a8a39c', radiusKm: 470, overviewSize: 0.13, periodDays: 1680,
+    id: 'Ceres', name: 'Ceres', type: 'Zwergplanet', color: '#a8a39c', radiusKm: 470, overviewSize: 0.13, periodDays: 1680,
     orbit: {
       source: 'kepler',
       elements: {
@@ -110,35 +110,35 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Größter Körper im Asteroidengürtel, ein Zwergplanet.',
   },
   {
-    id: 'Jupiter', name: 'Jupiter', color: '#e6b78a', radiusKm: 69911, overviewSize: 1.15, periodDays: 4332.6,
+    id: 'Jupiter', name: 'Jupiter', type: 'Planet', color: '#e6b78a', radiusKm: 69911, overviewSize: 1.15, periodDays: 4332.6,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 0.41354 },
     surface: 'bands', palette: ['#a4683f', '#e8cfae', '#fbf0dc'], patternScale: 9, hasGreatSpot: true,
     description: 'Der Riese. Seine vier großen Monde sah schon Galilei 1610.',
   },
   {
-    id: 'Saturn', name: 'Saturn', color: '#ecd59c', radiusKm: 58232, overviewSize: 0.95, periodDays: 10759,
+    id: 'Saturn', name: 'Saturn', type: 'Planet', color: '#ecd59c', radiusKm: 58232, overviewSize: 0.95, periodDays: 10759,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 0.44401 },
     surface: 'bands', palette: ['#c3a067', '#ead7a6', '#f8ecca'], patternScale: 6, hasRings: true,
     description: 'Seine Ringe bestehen fast ganz aus Wassereis.',
   },
   {
-    id: 'Uranus', name: 'Uranus', color: '#a2e4e6', radiusKm: 25362, overviewSize: 0.6, periodDays: 30687,
+    id: 'Uranus', name: 'Uranus', type: 'Planet', color: '#a2e4e6', radiusKm: 25362, overviewSize: 0.6, periodDays: 30687,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 0.71833 },
     surface: 'gas', palette: ['#7cc9d0', '#a9e6e8', '#d3f7f5'], patternScale: 0.8,
     description: 'Er rollt auf der Seite: Seine Achse ist um 98° gekippt.',
   },
   {
-    id: 'Neptune', name: 'Neptun', color: '#6d8dff', radiusKm: 24622, overviewSize: 0.58, periodDays: 60190,
+    id: 'Neptune', name: 'Neptun', type: 'Planet', color: '#6d8dff', radiusKm: 24622, overviewSize: 0.58, periodDays: 60190,
     orbit: { source: 'planet' },
     rotation: { source: 'engine', periodDays: 0.67125 },
     surface: 'gas', palette: ['#2c4fc4', '#4f78ee', '#a9c1ff'], patternScale: 1.6,
     description: '1846 gefunden, weil man seine Position vorher berechnet hatte.',
   },
   {
-    id: 'Pluto', name: 'Pluto', color: '#d9bfa2', radiusKm: 1188.3, overviewSize: 0.17, periodDays: 90560,
+    id: 'Pluto', name: 'Pluto', type: 'Zwergplanet', color: '#d9bfa2', radiusKm: 1188.3, overviewSize: 0.17, periodDays: 90560,
     orbit: {
       source: 'kepler',
       elements: {
@@ -151,7 +151,7 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Zwergplanet auf einer stark geneigten, ovalen Bahn.',
   },
   {
-    id: 'Halley', name: 'Halley', color: '#9fe8ff', radiusKm: 5.5, overviewSize: 0.1, periodDays: 27563,
+    id: 'Halley', name: 'Halley', type: 'Komet', color: '#9fe8ff', radiusKm: 5.5, overviewSize: 0.1, periodDays: 27563,
     orbit: {
       source: 'kepler',
       elements: {
@@ -163,7 +163,7 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Der Komet kehrt etwa alle 76 Jahre zurück, das nächste Mal 2061.',
   },
   {
-    id: 'Moon', name: 'Mond', color: '#d5d2cc', radiusKm: 1737.4, overviewSize: 0.1,
+    id: 'Moon', name: 'Mond', type: 'Mond', color: '#d5d2cc', radiusKm: 1737.4, overviewSize: 0.1,
     orbit: { source: 'earth-moon' },
     rotation: { source: 'engine', periodDays: 27.32166 },
     surface: 'rock', palette: ['#5c5a57', '#a5a29d', '#dedbd5'], patternScale: 2.4,
@@ -171,7 +171,7 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Rund 384 400 km entfernt, das Licht braucht dafür 1,3 Sekunden.',
   },
   {
-    id: 'io', name: 'Io', color: '#f3dc6b', radiusKm: 1821.6, overviewSize: 0.09,
+    id: 'io', name: 'Io', type: 'Mond', color: '#f3dc6b', radiusKm: 1821.6, overviewSize: 0.09,
     orbit: { source: 'jupiter-moon', moon: 'io' },
     rotation: { source: 'locked' },
     surface: 'rock', palette: ['#b5762e', '#ecd260', '#fff4b0'], patternScale: 3,
@@ -179,7 +179,7 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Der vulkanisch aktivste Körper im Sonnensystem.',
   },
   {
-    id: 'europa', name: 'Europa', color: '#e9ddc8', radiusKm: 1560.8, overviewSize: 0.08,
+    id: 'europa', name: 'Europa', type: 'Mond', color: '#e9ddc8', radiusKm: 1560.8, overviewSize: 0.08,
     orbit: { source: 'jupiter-moon', moon: 'europa' },
     rotation: { source: 'locked' },
     surface: 'rock', palette: ['#a5805f', '#e2d6c2', '#ffffff'], patternScale: 3,
@@ -187,7 +187,7 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Unter ihrer Eiskruste liegt vermutlich ein Ozean.',
   },
   {
-    id: 'ganymede', name: 'Ganymed', color: '#b8a994', radiusKm: 2631.2, overviewSize: 0.11,
+    id: 'ganymede', name: 'Ganymed', type: 'Mond', color: '#b8a994', radiusKm: 2631.2, overviewSize: 0.11,
     orbit: { source: 'jupiter-moon', moon: 'ganymede' },
     rotation: { source: 'locked' },
     surface: 'rock', palette: ['#5d5246', '#a29480', '#d8cdbb'], patternScale: 3,
@@ -195,7 +195,7 @@ export const BODIES: readonly CelestialBody[] = [
     description: 'Der größte Mond überhaupt, größer als Merkur.',
   },
   {
-    id: 'callisto', name: 'Kallisto', color: '#8f8577', radiusKm: 2410.3, overviewSize: 0.1,
+    id: 'callisto', name: 'Kallisto', type: 'Mond', color: '#8f8577', radiusKm: 2410.3, overviewSize: 0.1,
     orbit: { source: 'jupiter-moon', moon: 'callisto' },
     rotation: { source: 'locked' },
     surface: 'rock', palette: ['#3c352d', '#73695c', '#c1b6a4'], patternScale: 5,

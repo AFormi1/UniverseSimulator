@@ -5,6 +5,8 @@ import type { Place } from './place';
 export interface FocusTarget {
   readonly id: string;
   readonly name: string;
+  // what it is, in a word or two; the search finds it too
+  readonly type: string;
   readonly color: string;
   readonly description: string;
   // the smallest region it is shown in, however close the camera is; without it only the distance counts
@@ -74,6 +76,8 @@ export interface RegionLink {
   readonly name: string;
   readonly levelId: string;
   readonly targetId?: string;
+  // see FocusTarget, only where there is a word for it
+  readonly type?: string;
 }
 
 // something the search finds, a region or an object of any level

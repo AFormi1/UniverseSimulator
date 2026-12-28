@@ -1,6 +1,6 @@
 // appended to noise.glsl
 uniform vec3 color;
-uniform float seed, visibility, time;
+uniform float seed, visibility, playTime;
 // see LANDMARK_LOOKS
 uniform int look;
 varying vec2 p;
@@ -107,7 +107,7 @@ vec3 pulsarPlanets(vec3 axis, vec3 side, vec3 up) {
   float slope = dot(sight, axis);
   vec3 crossing = sight * dot(middle, axis) / (abs(slope) < .02 ? .02 : slope) - middle;
   for (int i = 0; i < 3; i++) {
-    float orbit = .42 + .27 * float(i), angle = time * .5 / orbit + float(i) * 2.1;
+    float orbit = .42 + .27 * float(i), angle = playTime * .5 / orbit + float(i) * 2.1;
     float offOrbit = (length(crossing) - orbit) / .012;
     sum += vec3(.12) * exp(-offOrbit * offOrbit);
     sum += vec3(1., .8, .6) * softBall((side * cos(angle) + up * sin(angle)) * orbit, .035);
@@ -116,12 +116,12 @@ vec3 pulsarPlanets(vec3 axis, vec3 side, vec3 up) {
 }
 
 // Two beams from the magnetic poles sweep around like those of a lighthouse, because the poles are not on the axis the
-// star turns around. They have a direction in space, so the camera can look right into them. Much slower than in reality.
+// star turns around. They have a direction in space, so the camera can look right into them, best while the time is paused. Much slower than in reality.
 vec3 pulsar(float d) {
   mat3 toView = mat3(viewMatrix);
   vec3 axis = normalize(vec3(sin(seed), 1.4, cos(seed * 1.7)));
   vec3 side = normalize(cross(axis, vec3(0., 0., 1.))), up = cross(axis, side);
-  float turn = time * beamSpeed + seed;
+  float turn = playTime * beamSpeed + seed;
   vec3 beam = toView * (axis * cos(beamTilt) + (side * cos(turn) + up * sin(turn)) * sin(beamTilt));
   axis = toView * axis;
   side = toView * side;
@@ -129,7 +129,7 @@ vec3 pulsar(float d) {
   vec3 light = color * (beamLight(beam, beamWidth, 1.6) + beamLight(-beam, beamWidth, 1.6));
   if (surroundings == 1) light += windNebula(axis, side, up);
   else if (surroundings == 2) light += pulsarPlanets(axis, side, up);
-  else if (surroundings == 3) light += color * fieldLines(beam) * (.8 + .3 * sin(time * 7.) * sin(time * 2.3));
+  else if (surroundings == 3) light += color * fieldLines(beam) * (.8 + .3 * sin(playTime * 7.) * sin(playTime * 2.3));
   return light + color * .014 / (d * d + .012) * smoothstep(1.5, .2, d) + vec3(1.) * smoothstep(.07, .02, d);
 }
 

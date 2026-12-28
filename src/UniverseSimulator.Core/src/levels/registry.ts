@@ -21,10 +21,10 @@ export const OUTERMOST_REGION_ID = 'observable-universe';
 // from small to large, the menu numbers them
 export const REGION_LINKS: readonly RegionLink[] = [
   { id: 'earth', name: 'Erde', levelId: 'solar-system', targetId: 'Earth' },
-  { id: 'solar-system', name: REGION_NAMES.solarSystem, levelId: 'solar-system' },
-  { id: 'milky-way', name: REGION_NAMES.milkyWay, levelId: 'milky-way' },
-  { id: 'local-group', name: REGION_NAMES.localGroup, levelId: 'cosmos' },
-  { id: 'virgo-supercluster', name: REGION_NAMES.virgoSupercluster, levelId: 'cosmos' },
+  { id: 'solar-system', name: REGION_NAMES.solarSystem, levelId: 'solar-system', type: 'Planetensystem' },
+  { id: 'milky-way', name: REGION_NAMES.milkyWay, levelId: 'milky-way', type: 'Spiralgalaxie' },
+  { id: 'local-group', name: REGION_NAMES.localGroup, levelId: 'cosmos', type: 'Galaxiengruppe' },
+  { id: 'virgo-supercluster', name: REGION_NAMES.virgoSupercluster, levelId: 'cosmos', type: 'Superhaufen' },
   { id: 'laniakea', name: 'Laniakea', levelId: 'cosmos', targetId: 'Laniakea' },
   { id: 'nearby-universe', name: REGION_NAMES.nearbyUniverse, levelId: 'cosmos' },
   { id: 'cosmic-web', name: REGION_NAMES.cosmicWeb, levelId: 'cosmos' },
@@ -41,8 +41,8 @@ export async function loadSearchEntries(): Promise<SearchEntry[]> {
     import('./cosmos/data/regions'),
   ]);
   const listTargets = (levelId: string, targets: readonly FocusTarget[], parentName: string): SearchEntry[] =>
-    targets.map(({ id, name, color, regionId }) => ({
-      id, name, color, levelId, targetId: id,
+    targets.map(({ id, name, type, color, regionId }) => ({
+      id, name, type, color, levelId, targetId: id,
       parentName: COSMOS_REGIONS.find((region) => region.id === regionId)?.name ?? parentName,
     }));
   const entries = [

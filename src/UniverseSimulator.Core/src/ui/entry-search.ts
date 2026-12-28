@@ -6,11 +6,18 @@ const simplify = (text: string): string =>
 
 export function findEntries(entries: readonly SearchEntry[], input: string): SearchEntry[] {
   const words = simplify(input).split(/\s+/).filter(Boolean);
-  // names that start with the input come first, otherwise the order from near to far stays
-  const startsWithInput = ({ name }: SearchEntry): number => Number(simplify(name).startsWith(words.join(' ')));
+  const phrase = words.join(' ');
+  // names that start with the input come first, then those that contain it, otherwise the order from near to far stays
+  const rankOf = ({ name }: SearchEntry): number => {
+    const simpleName = simplify(name);
+    return simpleName.startsWith(phrase) ? 2 : Number(simpleName.includes(phrase));
+  };
   return entries
-    .filter(({ name, targetId = '' }) => words.every((word) => simplify(`${name} ${targetId}`).includes(word)))
-    .sort((a, b) => startsWithInput(b) - startsWithInput(a));
+    .filter(({ name, type = '', targetId = '' }) => {
+      const searched = simplify(`${name} ${type} ${targetId}`);
+      return words.every((word) => searched.includes(word));
+    })
+    .sort((a, b) => rankOf(b) - rankOf(a));
 }
 
 export function createDot({ color }: SearchEntry): HTMLElement {
@@ -19,12 +26,47 @@ export function createDot({ color }: SearchEntry): HTMLElement {
   return dot;
 }
 
-export function createEntryButton(entry: SearchEntry, remark: string, onPick: () => void): HTMLButtonElement {
+function createEntryButton(entry: SearchEntry, remark: string, onPick: () => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  const remarkElement = document.createElement('span');
-  remarkElement.textContent = remark;
-  button.append(createDot(entry), entry.name, remarkElement);
+  const [name, type, remarkElement] = [entry.name, entry.type ?? '', remark].map((text) => {
+    const element = document.createElement('span');
+    element.textContent = text;
+    return element;
+  });
+  type.className = 'type';
+  button.append(createDot(entry), name, type, remarkElement);
   button.addEventListener('click', onPick);
   return button;
+}
+
+interface EntryListOptions {
+  // stands at the end of each line
+  readonly remark?: string;
+  pick(entry: SearchEntry): void;
+}
+
+// fills the list with what matches the input, grouped by region, the best match on top
+export function showEntries(
+  list: HTMLElement,
+  entries: readonly SearchEntry[],
+  input: string,
+  { remark = '', pick }: EntryListOptions,
+): void {
+  const groups = new Map<string, HTMLElement[]>();
+  for (const entry of findEntries(entries, input)) {
+    const groupName = entry.parentName || 'Ganze Bereiche';
+    const buttons = groups.get(groupName) ?? [];
+    buttons.push(createEntryButton(entry, remark, () => pick(entry)));
+    groups.set(groupName, buttons);
+  }
+  list.replaceChildren(
+    ...[...groups].flatMap(([groupName, buttons]) => {
+      const title = document.createElement('h3');
+      title.textContent = groupName;
+      return [title, ...buttons];
+    }),
+  );
+  if (!groups.size) list.textContent = 'Nichts gefunden.';
+  list.scrollTop = 0;
 }

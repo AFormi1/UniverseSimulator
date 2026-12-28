@@ -1,6 +1,6 @@
 import type { SearchEntry } from '../engine/level';
 import { onClick, query } from './dom';
-import { createEntryButton, findEntries } from './entry-search';
+import { findEntries, showEntries } from './entry-search';
 
 interface SearchDialogOptions {
   loadEntries(): Promise<readonly SearchEntry[]>;
@@ -24,14 +24,7 @@ export function createSearchDialog({ loadEntries, select, showError }: SearchDia
     select(entry);
   };
 
-  function showResults(): void {
-    const found = findEntries(entries, input.value);
-    list.replaceChildren(
-      ...found.map((entry) => createEntryButton(entry, entry.parentName, () => pick(entry))),
-    );
-    if (!found.length) list.textContent = 'Nichts gefunden.';
-    list.scrollTop = 0;
-  }
+  const showResults = (): void => showEntries(list, entries, input.value, { pick });
 
   input.addEventListener('input', showResults);
   query('#search form').addEventListener('submit', (event) => {

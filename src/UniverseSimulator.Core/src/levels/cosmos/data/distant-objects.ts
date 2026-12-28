@@ -9,7 +9,7 @@ const UNIVERSE_REGION_ID = 'observable-universe';
 // The places are printed by scripts/prepare-quasars.mjs. The radii only say how close the camera goes.
 const OBJECTS: readonly Omit<CosmosTarget, 'look' | 'isDrawnElsewhere'>[] = [
   {
-    id: '3C273', regionId: 'cosmic-web', name: '3C 273', color: '#9fc0ff', galactic: [290, 64.4, 2.2e9], radius: 100e6,
+    id: '3C273', regionId: 'cosmic-web', name: '3C 273', type: 'Quasar', color: '#9fc0ff', galactic: [290, 64.4, 2.2e9], radius: 100e6,
     description:
       'Der hellste Quasar am Himmel, schon in größeren Hobbyfernrohren zu sehen. An ihm erkannte Maarten Schmidt 1963, wie weit weg Quasare sind.',
     distanceText: 'rund 2 Mrd. Lichtjahre',
@@ -19,7 +19,7 @@ const OBJECTS: readonly Omit<CosmosTarget, 'look' | 'isDrawnElsewhere'>[] = [
     ],
   },
   {
-    id: 'TON618', regionId: UNIVERSE_REGION_ID, name: 'TON 618', color: '#ffd0a0', galactic: [170.6, 83.4, 18.32e9], radius: 1.5e9, closeUpRadii: 26,
+    id: 'TON618', regionId: UNIVERSE_REGION_ID, name: 'TON 618', type: 'Quasar', color: '#ffd0a0', galactic: [170.6, 83.4, 18.32e9], radius: 1.5e9, closeUpRadii: 26,
     description: 'Ein Quasar mit einem der schwersten bekannten Schwarzen Löcher. Unser ganzes Sonnensystem würde hineinpassen.',
     distanceText: 'heute rund 18 Mrd. Lichtjahre',
     facts: [
@@ -28,7 +28,7 @@ const OBJECTS: readonly Omit<CosmosTarget, 'look' | 'isDrawnElsewhere'>[] = [
     ],
   },
   {
-    id: 'J0313', regionId: UNIVERSE_REGION_ID, name: 'Quasar J0313−1806', color: '#ffb070', galactic: [205.1, -56.1, 29.45e9], radius: 2e9, closeUpRadii: 22,
+    id: 'J0313', regionId: UNIVERSE_REGION_ID, name: 'Quasar J0313−1806', type: 'Quasar', color: '#ffb070', galactic: [205.1, -56.1, 29.45e9], radius: 2e9, closeUpRadii: 22,
     description:
       'Einer der fernsten bekannten Quasare. Sein Schwarzes Loch war schon riesig, als das Universum erst 670 Mio. Jahre alt war. Wie es so schnell wachsen konnte, ist ein Rätsel.',
     distanceText: 'heute rund 29 Mrd. Lichtjahre',
@@ -38,7 +38,7 @@ const OBJECTS: readonly Omit<CosmosTarget, 'look' | 'isDrawnElsewhere'>[] = [
     ],
   },
   {
-    id: 'MoMz14', regionId: UNIVERSE_REGION_ID, name: 'Galaxie MoM-z14', color: '#ff9a70', galactic: [236.7, 42.1, 33.88e9], radius: 2e9, closeUpRadii: 22,
+    id: 'MoMz14', regionId: UNIVERSE_REGION_ID, name: 'Galaxie MoM-z14', type: 'Galaxie', color: '#ff9a70', galactic: [236.7, 42.1, 33.88e9], radius: 2e9, closeUpRadii: 22,
     description:
       'Die fernste Galaxie, deren Entfernung bestätigt ist (Stand Anfang 2026). Das Webb-Teleskop zeigt sie so, wie sie 280 Mio. Jahre nach dem Urknall war.',
     distanceText: 'heute rund 34 Mrd. Lichtjahre',
@@ -48,7 +48,7 @@ const OBJECTS: readonly Omit<CosmosTarget, 'look' | 'isDrawnElsewhere'>[] = [
     ],
   },
   {
-    id: BACKGROUND_ID, regionId: UNIVERSE_REGION_ID, name: 'Hintergrundstrahlung', color: '#ffb35c', galactic: [0, 0, 0],
+    id: BACKGROUND_ID, regionId: UNIVERSE_REGION_ID, name: 'Hintergrundstrahlung', type: 'Strahlung', color: '#ffb35c', galactic: [0, 0, 0],
     radius: BACKGROUND_RADIUS, closeUpRadii: 3.7,
     description:
       'Das älteste Licht, das es gibt: das Nachglühen des Urknalls. Es kommt von überall her. Die Flecken sind winzige Unterschiede, aus denen später Galaxien wurden. „Von hier aus umsehen“ zeigt sie so, wie wir sie am Himmel sehen würden.',

@@ -109,7 +109,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 ### Milchstraße
 
 - **Eigene Ebene mit echten Abständen:** 1 Einheit = 1000 Lichtjahre, Zentrum im Ursprung, Sonne auf der negativen x-Achse, y zum galaktischen Nordpol. Umrechnungen nur in `coordinates.ts`.
-- **Flache Bilder** (`visibilityOf`): Nebel sind flach und immer zum Betrachter gedreht. Darum verblassen sie, wenn die Kamera drinnen ist, und die Magellanschen Wolken, wenn sie vor der Milchstraße stehen. Pulsare sind räumlich gerechnet (`pulsar` in `landmark.frag.glsl`), man kann in ihren Strahl schauen. Ihre Unterschiede stehen in `landmarks.ts` unter `pulsar`.
+- **Flache Bilder** (`visibilityOf`): Nebel sind flach und immer zum Betrachter gedreht. Darum verblassen sie, wenn die Kamera drinnen ist, und die Magellanschen Wolken, wenn sie vor der Milchstraße stehen. Pulsare sind räumlich gerechnet (`pulsar` in `landmark.frag.glsl`), man kann in ihren Strahl schauen, am besten bei Pause. Sie drehen sich nach `playTime`, das mit der Zeit anhält. Ihre Unterschiede stehen in `landmarks.ts` unter `pulsar`.
 - **Drehung:** Alles dreht sich starr, einmal in 230 Mio. Jahren (`timeline.ts`). Das ist vereinfacht und steht so im Zeitreise-Dialog.
 - **`galaxy-map.ts` ist die Quelle für das Aussehen:** Dichte alter Sterne, junger Sterne und Staub von oben, aus den Armen in `data/spiral-arms.ts`. Nebelschein, Sterne und rosa Wolken richten sich danach.
 - **Nebelschein** (`objects/haze.ts`) wird je Bildpunkt entlang des Blicks aufsummiert, in kleinerer Auflösung. Die Helligkeit regelt `updateObjects`, damit Zentrum und Kante nicht überstrahlen.
@@ -164,7 +164,8 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 ### Suche
 
-- **Findet alles** aus dem Menü und alle Ziele aller Ebenen, ohne die Ebenen zu laden: `loadSearchEntries` in `registry.ts` liest nur deren Listen. Neue Ziele in einer bestehenden Liste sind von selbst dabei, eine neue Ebene muss dort eingetragen werden.
+- **Findet alles** aus dem Menü und alle Ziele aller Ebenen, ohne die Ebenen zu laden: `loadSearchEntries` in `registry.ts` liest nur deren Listen. Neue Ziele in einer bestehenden Liste sind von selbst dabei, eine neue Ebene muss dort eingetragen werden. Die gruppierte Liste (`showEntries` in `ui/entry-search.ts`) nutzen Suche und Routenplaner gemeinsam.
+- **`type` am Ziel** ist der Typ in der Liste, die Suche findet ihn auch. Kurz halten und so wählen, dass Oberbegriffe treffen, z. B. „Stern (Roter Zwerg)“.
 - **`regionId` am Ziel** sagt, welcher Bereich im Menü steht, wenn der Abstand allein den falschen ergäbe. Danach richtet sich auch die Objektleiste: Sie zeigt nur, was zum gewählten Bereich gehört.
 
 ## Typische Änderungen

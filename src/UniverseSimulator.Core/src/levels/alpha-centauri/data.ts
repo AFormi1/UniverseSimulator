@@ -10,7 +10,7 @@ export interface Member extends FocusTarget {
 }
 
 export const STAR_A: Member = {
-  id: 'AlphaCenA', name: 'Alpha Centauri A', color: '#ffe3a3', glowRadiusAu: 1.3, maxLabelDistanceAu: 900,
+  id: 'AlphaCenA', name: 'Alpha Centauri A', type: 'Stern', color: '#ffe3a3', glowRadiusAu: 1.3, maxLabelDistanceAu: 900,
   description:
     'Der größere der beiden Sterne, der Sonne sehr ähnlich. 2025 meldete das Webb-Teleskop einen möglichen Planeten, bestätigt ist er nicht.',
   facts: [
@@ -22,7 +22,7 @@ export const STAR_A: Member = {
 };
 
 export const STAR_B: Member = {
-  id: 'AlphaCenB', name: 'Alpha Centauri B', color: '#ffc07a', glowRadiusAu: 1, maxLabelDistanceAu: 900,
+  id: 'AlphaCenB', name: 'Alpha Centauri B', type: 'Stern', color: '#ffc07a', glowRadiusAu: 1, maxLabelDistanceAu: 900,
   description: 'Etwas kleiner, kühler und orangefarbener als die Sonne. Er und A umkreisen einander in 80 Jahren.',
   facts: [
     { label: 'Durchmesser', value: '0,86 Sonnen' },
@@ -33,7 +33,7 @@ export const STAR_B: Member = {
 };
 
 export const PROXIMA: Member = {
-  id: 'Proxima', name: 'Proxima Centauri', color: '#ff8a5c', glowRadiusAu: 0.02, maxLabelDistanceAu: Infinity,
+  id: 'Proxima', name: 'Proxima Centauri', type: 'Stern (Roter Zwerg)', color: '#ff8a5c', glowRadiusAu: 0.02, maxLabelDistanceAu: Infinity,
   description:
     'Der nächste Stern nach der Sonne, ein Roter Zwerg. Zwei Planeten sind bestätigt. Für eine Runde um A und B braucht er rund 550 000 Jahre.',
   facts: [
@@ -45,7 +45,7 @@ export const PROXIMA: Member = {
 };
 
 export const PLANET: Member = {
-  id: 'ProximaB', name: 'Proxima b', color: '#8fb7d9', glowRadiusAu: 0.003, maxLabelDistanceAu: 1.5,
+  id: 'ProximaB', name: 'Proxima b', type: 'Planet', color: '#8fb7d9', glowRadiusAu: 0.003, maxLabelDistanceAu: 1.5,
   description:
     'Der nächste bekannte Planet außerhalb des Sonnensystems. Flüssiges Wasser wäre möglich. Wie er aussieht, weiß niemand.',
   facts: [
