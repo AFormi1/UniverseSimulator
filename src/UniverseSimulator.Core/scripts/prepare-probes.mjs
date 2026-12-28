@@ -4,7 +4,8 @@
 // x to the vernal equinox, y to the north pole of the ecliptic. In between the program interpolates with cubic curves.
 //
 // The planets of the program are a little off those of JPL, which is more than a probe is away when it passes one.
-// Near a planet the path is therefore moved together with that planet, so that its distance to it is right.
+// Near a planet the path is therefore built from the way of the probe around that planet, so that its distance to it is
+// right. JPL knows it better too: the older parts are off by thousands of kilometres seen from the Sun.
 import { AstroTime, Body, HelioState } from 'astronomy-engine';
 import { round, writeRows } from './catalog-tools.mjs';
 
@@ -12,6 +13,7 @@ const API_URL = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const DAY_SECONDS = 86400;
 const J2000_JULIAN_DAY = 2451545;
 const OBLIQUITY = 0.4090928;
+const SUN_CENTER = '500@10';
 // days from an encounter up to which the path fully moves with the planet, and from which it does not at all
 const FULL_SHIFT_DAYS = 10;
 const NO_SHIFT_DAYS = 30;
@@ -38,11 +40,31 @@ const PROBES = [
       { body: Body.Saturn, horizonsId: '699', date: '1980-11-12T23:45Z' },
     ],
   },
+  {
+    file: 'solar-system/data/voyager-2.json',
+    horizonsId: '-32',
+    startDate: '1977-08-20 15:33',
+    parts: [
+      ['1977-08-23', '15m'], ['1977-09-20', '6h'], ['1979-06-08', '4d'],
+      ['1979-07-07', '6h'], ['1979-07-12', '10m'], ['1979-08-10', '6h'], ['1981-07-25', '4d'],
+      ['1981-08-23', '6h'], ['1981-08-29', '10m'], ['1981-09-26', '6h'], ['1985-12-24', '5d'],
+      ['1986-01-22', '6h'], ['1986-01-27', '10m'], ['1986-02-24', '6h'], ['1989-07-25', '5d'],
+      ['1989-08-23', '6h'], ['1989-08-30', '5m'], ['1989-09-26', '6h'], ['1991-09-01', '5d'],
+      ['2100-01-01', '100d'],
+    ],
+    encounters: [
+      { body: Body.Earth, horizonsId: '399', date: '1977-08-20T15:33Z' },
+      { body: Body.Jupiter, horizonsId: '599', date: '1979-07-09T22:30Z' },
+      { body: Body.Saturn, horizonsId: '699', date: '1981-08-26T03:25Z' },
+      { body: Body.Uranus, horizonsId: '799', date: '1986-01-24T18:00Z' },
+      { body: Body.Neptune, horizonsId: '899', date: '1989-08-25T03:55Z' },
+    ],
+  },
 ];
 
-async function loadVectors(horizonsId, start, stop, step) {
+async function loadVectors(horizonsId, center, start, stop, step) {
   const parameters = {
-    COMMAND: horizonsId, OBJ_DATA: 'NO', MAKE_EPHEM: 'YES', EPHEM_TYPE: 'VECTORS', CENTER: '500@10',
+    COMMAND: horizonsId, OBJ_DATA: 'NO', MAKE_EPHEM: 'YES', EPHEM_TYPE: 'VECTORS', CENTER: center,
     START_TIME: start, STOP_TIME: stop, STEP_SIZE: step,
     VEC_TABLE: '2', OUT_UNITS: 'AU-D', REF_PLANE: 'FRAME', CSV_FORMAT: 'YES',
   };
@@ -59,11 +81,11 @@ async function loadVectors(horizonsId, start, stop, step) {
 }
 
 // the last point of a part is the first one of the next
-async function loadPath(horizonsId, { startDate, parts }) {
+async function loadPath({ horizonsId, startDate, parts }, center) {
   const rows = [];
   let start = startDate;
   for (const [stop, step] of parts) {
-    const part = await loadVectors(horizonsId, start, stop, step);
+    const part = await loadVectors(horizonsId, center, start, stop, step);
     const lastTt = rows.at(-1)?.time.tt ?? -Infinity;
     rows.push(...part.filter(({ time }) => time.tt > lastTt + 1e-6));
     start = stop;
@@ -81,13 +103,13 @@ function shiftShare(time, date) {
   return { share: u * u * (3 - 2 * u), change: (direction * 6 * u * (1 - u)) / range };
 }
 
-function moveWithPlanet(path, planetPath, { body, date }) {
+function moveWithPlanet(path, pathAroundPlanet, { body, date }) {
   path.forEach(({ time, state }, index) => {
     const { share, change } = shiftShare(time, date);
     if (!share) return;
     const planet = HelioState(body, time);
     const shown = [planet.x, planet.y, planet.z, planet.vx, planet.vy, planet.vz];
-    const offset = shown.map((value, axis) => value - planetPath[index].state[axis]);
+    const offset = shown.map((value, axis) => value + pathAroundPlanet[index].state[axis] - state[axis]);
     for (let axis = 0; axis < 3; axis++) {
       state[axis] += share * offset[axis];
       state[axis + 3] += share * offset[axis + 3] + change * offset[axis];
@@ -133,9 +155,9 @@ function thinOut(rows, toleranceAt) {
 }
 
 for (const probe of PROBES) {
-  const path = await loadPath(probe.horizonsId, probe);
+  const path = await loadPath(probe, SUN_CENTER);
   for (const encounter of probe.encounters) {
-    moveWithPlanet(path, await loadPath(encounter.horizonsId, probe), encounter);
+    moveWithPlanet(path, await loadPath(probe, `500@${encounter.horizonsId}`), encounter);
   }
   const rows = path.map(({ time, state }) => [
     Math.round(time.date / 1e3),

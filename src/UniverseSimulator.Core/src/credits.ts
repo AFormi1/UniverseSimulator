@@ -119,10 +119,10 @@ export const CREDITS: readonly Credit[] = [
     license: licenseText('astronomy-engine.txt', 'MIT-Lizenz'),
   },
   {
-    usedFor: 'Bahn von Voyager 1',
+    usedFor: 'Bahnen von Voyager 1 und 2',
     source: { text: 'NASA/JPL Horizons, Solar System Dynamics Group', url: 'https://ssd.jpl.nasa.gov/horizons/' },
     remark:
-      'Auswahl von Punkten, nahe Erde, Jupiter und Saturn an unsere Planetenpositionen angepasst. Vor 1981 laut JPL nur grob genau. Das Aussehen der Sonde ist von uns.',
+      'Auswahl von Punkten, nahe den Planeten an unsere Planetenpositionen angepasst. Laut JPL anfangs nur grob genau (Voyager 1 bis 1981, Voyager 2 bis 1989). Das Aussehen der Sonden ist von uns.',
   },
   {
     usedFor: '3D-Darstellung',

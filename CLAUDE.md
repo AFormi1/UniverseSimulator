@@ -115,7 +115,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Beobachten:** Abstände 1:1, Planeten vergrößert. Kommt die Sonde näher, schrumpft der Planet bis zur echten Größe (`enlargementShare`), sonst flöge sie hindurch. Die Kamera richtet Abstand und Seite nach der Sonde und dem nächsten Planeten (`closeUpPose`), was der Nutzer zoomt und dreht, bleibt dazu erhalten.
 - **Mitfliegen:** Alles 1:1, Sitz hinter der Sonde. „Vorne“ ist immer das, was gerade interessant ist (`lookAtId`, `lookFrame`). Die Antenne zeigt wie in echt zur Erde.
 - **Die Sonde liegt immer vor allem anderen** (`probe.vert.glsl`), weil sie viel zu groß gezeichnet ist.
-- **Bahndaten:** wenige Punkte mit Geschwindigkeit, dazwischen Kurven. `positionAt` in `trajectory.ts` und `interpolate` im Skript immer gemeinsam ändern. Nahe einem Planeten verschiebt das Skript die Bahn mit ihm, sonst wäre der Fehler von Astronomy Engine größer als der Vorbeiflugabstand.
+- **Bahndaten:** wenige Punkte mit Geschwindigkeit, dazwischen Kurven. `positionAt` in `trajectory.ts` und `interpolate` im Skript immer gemeinsam ändern. Nahe einem Planeten nimmt das Skript die Bahn relativ zu ihm und setzt sie auf unsere Planetenposition, sonst wäre der Fehler größer als der Vorbeiflugabstand. Horizons verträgt nur eine Anfrage gleichzeitig.
 
 ### Milchstraße
 
@@ -220,7 +220,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 - Planeten, Erdmond und Jupitermonde: Astronomy Engine, Zeitraum 1600 bis 2399.
 - Pluto, Ceres, Halley: feste Kepler-Bahnen ohne Störungen.
-- Voyager 1: Bahn von JPL Horizons bis 2099, vor 1981 laut JPL nur grob genau. Eine Lizenz nennt JPL dafür nicht, Andreas hat die Nutzung am 28.12.2026 entschieden. Modell vereinfacht, Titan fehlt.
+- Voyager 1 und 2: Bahnen von JPL Horizons bis 2099, laut JPL anfangs nur grob genau (Voyager 1 bis 1981, Voyager 2 bis August 1989). Eine Lizenz nennt JPL dafür nicht, Andreas hat die Nutzung am 28.12.2026 entschieden. Modell vereinfacht, Titan und Triton fehlen.
 - Achsdrehung: bis 1 Tag pro Sekunde bei allen exakt. Darüber wird nur verlangsamt, was sonst flimmert (mehr als 2,5 Umdrehungen pro Sekunde). Monde bleiben immer im Takt ihrer Bahn. Halley dreht sich nicht.
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.
 - Musik entsteht live im Browser (`engine/music.ts`), ohne Dateien und Lizenzen. Sie ist von Anfang an ein, hörbar aber erst nach dem ersten Klick oder Tastendruck, weil Browser das verlangen.
