@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val webRoot = rootDir.parentFile
+val webRoot = rootDir.resolveSibling("UniverseSimulator.Core")
 
 val buildWeb by tasks.registering(Exec::class) {
     description = "Builds the web version that the app shows"

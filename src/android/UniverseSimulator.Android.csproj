@@ -1,0 +1,9 @@
+<!-- Only shows the app's files in Visual Studio. Gradle builds the app, see gradlew.bat. -->
+<Project Sdk="Microsoft.Build.NoTargets/3.7.134">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.gradle/**;.kotlin/**;.idea/**;**/build/**;local.properties</DefaultItemExcludes>
+  </PropertyGroup>
+
+</Project>

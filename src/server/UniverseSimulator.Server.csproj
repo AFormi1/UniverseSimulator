@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SiteRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../UniverseSimulator.Core'))</SiteRoot>
+  </PropertyGroup>
+
+  <!-- The file list is read inside the target, after the npm build: Vite gives changed files new names. -->
+  <Target Name="PublishSite" AfterTargets="ComputeFilesToPublish">
+    <Exec Command="npm ci" WorkingDirectory="$(SiteRoot)" Condition="!Exists('$(SiteRoot)/node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(SiteRoot)" />
+
+    <ItemGroup>
+      <SiteFile Include="$(SiteRoot)/dist/**/*" />
+      <ResolvedFileToPublish Include="@(SiteFile->'%(FullPath)')">
+        <RelativePath>wwwroot/%(SiteFile.RecursiveDir)%(SiteFile.Filename)%(SiteFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+
+    <!-- Files of an earlier publish into the same folder would stay otherwise. -->
+    <RemoveDir Directories="$(PublishDir)wwwroot" />
+  </Target>
+
+</Project>

@@ -6,7 +6,7 @@ import { Resvg } from '@resvg/resvg-js';
 
 const ROOT = new URL('../', import.meta.url);
 const WEB = 'public/icons/';
-const ANDROID = 'android/app/src/main/res/drawable-nodpi/';
+const ANDROID = '../android/app/src/main/res/drawable-nodpi/';
 const SIZE = 512;
 const CENTER = SIZE / 2;
 

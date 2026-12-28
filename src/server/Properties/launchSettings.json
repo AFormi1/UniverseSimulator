@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Release": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5110",
+      "environmentVariables": {
+        "PATH_BASE": "/universe"
+      }
+    }
+  }
+}

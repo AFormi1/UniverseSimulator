@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+Set-Location "$PSScriptRoot\src\UniverseSimulator.Core"
 
 # a second server would fail, so the page of the running one is opened instead
 $url = 'http://localhost:5173/'

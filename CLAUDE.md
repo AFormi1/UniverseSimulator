@@ -4,7 +4,7 @@ Weltraumsimulator für den Browser. Heute: das Sonnensystem, Alpha Centauri, ein
 
 ## Anforderungen
 
-- Läuft komplett im Browser, kein Backend. Später liefert ein kleiner Webserver die Dateien aus. Dazu gibt es eine Android-App mit derselben Seite.
+- Läuft komplett im Browser, kein Backend. Ein kleiner Webserver (`src/server/`) liefert nur die Dateien aus. Dazu gibt es eine Android-App mit derselben Seite.
 - Total einfach zu bedienen, am PC und am Smartphone. Top Aussehen. Flüssig.
 - 3D und 2D, Zoom, Play/Pause, Geschwindigkeit, Zeitreise, Maßstab umschaltbar.
 - Einfach zu ändern, ohne große Tests, wenig Token-Verbrauch.
@@ -16,12 +16,14 @@ Weltraumsimulator für den Browser. Heute: das Sonnensystem, Alpha Centauri, ein
 Kommen Daten, Bilder, Musik, Schriften oder Programme anderer dazu, gehört die Nennung zur selben Änderung. Andreas muss nicht daran erinnern.
 
 1. **Vorher die Bedingungen lesen**, an der Quelle selbst. Ist die Nutzung nicht erlaubt oder unklar, nicht einbauen, sondern nachfragen.
-2. **Eintrag in `src/credits.ts`** (Seite „Quellen & Lizenzen“, Knopf „i“), so wie die Lizenz es verlangt: Urheber, Link, Lizenz, Hinweis auf Änderungen, vorgeschriebener Wortlaut.
-3. **Lizenztext** nach `public/licenses/`, wenn er mitgeliefert werden muss. **Datendateien** zusätzlich in `src/levels/shared/DATA-LICENSES.md`.
+2. **Eintrag in `Core/src/credits.ts`** (Seite „Quellen & Lizenzen“, Knopf „i“), so wie die Lizenz es verlangt: Urheber, Link, Lizenz, Hinweis auf Änderungen, vorgeschriebener Wortlaut.
+3. **Lizenztext** nach `Core/public/licenses/`, wenn er mitgeliefert werden muss. **Datendateien** zusätzlich in `Core/src/levels/shared/DATA-LICENSES.md`.
 4. **Einschränkungen** (z. B. nicht kommerziell) unter „Genauigkeit und Grenzen“ festhalten.
 5. Fällt eine Quelle weg, auch ihre Einträge entfernen.
 
 ## Starten
+
+Befehle mit `npm` und `node` in `src/UniverseSimulator.Core/` ausführen, alle anderen im Hauptordner. In dieser Datei heißt der Ordner kurz `Core/`.
 
 | Befehl | Zweck |
 |---|---|
@@ -30,7 +32,8 @@ Kommen Daten, Bilder, Musik, Schriften oder Programme anderer dazu, gehört die 
 | `npm run dev` | Entwickeln, http://localhost:5173 |
 | `npm run build` | Typprüfung und fertige Seite in `dist/`, läuft in jedem Ordner eines Webservers |
 | `npm run preview` | `dist/` ansehen, http://localhost:4173 |
-| `.\android\gradlew.bat -p android assembleRelease` | Android-App, baut die Seite vorher selbst. APK in `android/app/build/outputs/apk/release/`. Braucht `JAVA_HOME` (`jbr` von Android Studio) |
+| `dotnet publish src\server\UniverseSimulator.Server.csproj -c Release -r linux-x64 --self-contained true -p:UseAppHost=true -o <Ordner>` | Webserver samt Seite, baut die Seite vorher selbst |
+| `.\src\android\gradlew.bat -p src\android assembleRelease` | Android-App, baut die Seite vorher selbst. APK in `src/android/app/build/outputs/apk/release/`. Braucht `JAVA_HOME` (`jbr` von Android Studio) |
 | `node scripts/make-icons.mjs` | zeichnet das Icon und erzeugt alle Größen für Web und Android |
 | `node scripts/prepare-galaxy-data.mjs` | Stern- und Haufenkataloge neu laden und aufbereiten, nur bei Bedarf |
 | `node scripts/prepare-cosmos-data.mjs` | dasselbe für die Galaxienkataloge, Rechenweg in `nearby-universe.mjs` |
@@ -43,19 +46,21 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 | Ort | Inhalt |
 |---|---|
-| `src/main.ts` | Start, lädt das Sonnensystem |
-| `src/app.ts` | verbindet Engine, Ebene und Oberfläche; Bildschleife |
-| `src/engine/` | Kamera, Zeit, Eingabe, Beschriftungen, Musik, Schnittstelle `level.ts` |
-| `src/ui/` | Leisten, Bereichsmenü, Infokarte, Zeitreise-Dialog, CSS |
-| `src/levels/registry.ts` | Liste der Ebenen, Übergänge beim Zoomen (`PASSAGES`) und Einträge des Bereichsmenüs |
-| `src/credits.ts` | Inhalt der Seite „Quellen & Lizenzen“ |
-| `src/levels/shared/` | was mehrere Ebenen brauchen: Sternkatalog, Namen und Fakten der Bereiche |
-| `src/levels/milky-way/` | die Milchstraße: Kataloge, Arme, Ziele, sichtbare Objekte, Shader |
-| `src/levels/cosmos/` | alles außerhalb der Milchstraße bis zur Hintergrundstrahlung; die Milchstraße in der Mitte zeichnet deren eigene Ebene |
-| `src/levels/alpha-centauri/` | Alpha Centauri mit Proxima, gezeichnet in die Szene der Milchstraße |
-| `src/levels/solar-system/` | das Sonnensystem: Daten, Bahnen, Maßstab, sichtbare Objekte, Shader |
-| `android/` | Kotlin-App `at.iam.universesimulator`: zeigt `dist/` offline in einer WebView |
-| `sonnensystem/` | erste Version als eine Datei, nur Referenz, nicht bearbeiten |
+| `src/UniverseSimulator.sln` | Projektmappe für Visual Studio mit Core, Server und Android |
+| `src/UniverseSimulator.Core/` | kurz `Core/`, die Webseite und Basis für alles: `index.html`, npm-Pakete, `public/`, `scripts/`, fertige Seite in `dist/` |
+| `Core/src/main.ts` | Start, lädt das Sonnensystem |
+| `Core/src/app.ts` | verbindet Engine, Ebene und Oberfläche; Bildschleife |
+| `Core/src/engine/` | Kamera, Zeit, Eingabe, Beschriftungen, Musik, Schnittstelle `level.ts` |
+| `Core/src/ui/` | Leisten, Bereichsmenü, Infokarte, Zeitreise-Dialog, CSS |
+| `Core/src/levels/registry.ts` | Liste der Ebenen, Übergänge beim Zoomen (`PASSAGES`) und Einträge des Bereichsmenüs |
+| `Core/src/credits.ts` | Inhalt der Seite „Quellen & Lizenzen“ |
+| `Core/src/levels/shared/` | was mehrere Ebenen brauchen: Sternkatalog, Namen und Fakten der Bereiche |
+| `Core/src/levels/milky-way/` | die Milchstraße: Kataloge, Arme, Ziele, sichtbare Objekte, Shader |
+| `Core/src/levels/cosmos/` | alles außerhalb der Milchstraße bis zur Hintergrundstrahlung; die Milchstraße in der Mitte zeichnet deren eigene Ebene |
+| `Core/src/levels/alpha-centauri/` | Alpha Centauri mit Proxima, gezeichnet in die Szene der Milchstraße |
+| `Core/src/levels/solar-system/` | das Sonnensystem: Daten, Bahnen, Maßstab, sichtbare Objekte, Shader |
+| `src/android/` | Kotlin-App `at.iam.universesimulator`: zeigt `dist/` offline in einer WebView |
+| `src/server/` | kleiner Webserver (ASP.NET Core), liefert nur die Dateien aus |
 
 **Regel:** `engine/` und `ui/` importieren nichts aus `levels/` und kennen keine Planeten. Was die Oberfläche zeigt, liefert die Ebene über `Level`.
 
@@ -134,11 +139,18 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 ### Android-App
 
-- **Neue Version:** `versionCode` und `versionName` in `android/app/build.gradle.kts` erhöhen.
+- **Neue Version:** `versionCode` und `versionName` in `src/android/app/build.gradle.kts` erhöhen.
 - **Keine Logik in Kotlin:** Alles steckt in der Webseite. Kotlin liefert nur die Dateien aus, dazu Vollbild, Standort, Zurück-Taste und Links.
 - **Zurück-Taste** ruft `SIM.goBack()`. Ist dort nichts mehr zu schließen, geht die App in den Hintergrund.
 - **Kein Internetrecht** im Manifest: Externe Links öffnet der Browser, Lizenztexte ein Dialog.
-- **Icon** nie von Hand ändern, immer über `scripts/make-icons.mjs`.
+- **Icon** nie von Hand ändern, immer über `Core/scripts/make-icons.mjs`.
+
+### Webserver
+
+- **Veröffentlicht wird mit dem OracleConfigurator** (`D:\vs_workspace\OracleCloud`): Er führt den Publish-Befehl oben aus, startet das Programm als Dienst, und nginx leitet `/universe/` dorthin weiter.
+- **Einstellungen** kommen aus Umgebungsvariablen: `PATH_BASE` (Pfad) und `ASPNETCORE_URLS` (Port). `launchSettings.json` liefert dem Configurator die Vorgaben, Port 5110.
+- **Der Publish baut die Seite** mit npm und nimmt `dist/` als `wwwroot/` mit. Node.js braucht nur der PC, nicht der Server. `dotnet run` allein zeigt keine Seite.
+- **Neue Dateiendung:** ASP.NET liefert unbekannte als 404, dann in `src/server/Program.cs` eintragen.
 
 ### Suche
 
