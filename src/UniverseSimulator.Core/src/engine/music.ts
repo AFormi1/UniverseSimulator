@@ -25,9 +25,9 @@ function createReverb(context: AudioContext): ConvolverNode {
 }
 
 // endless ambient music, made up while it plays, so it needs no files and no licence
-export function createMusic(initialMood: Mood): Music {
+export function createMusic(initialMood: Mood, isOnAtStart: boolean): Music {
   let mood = initialMood;
-  let isOn = true;
+  let isOn = isOnAtStart;
   let output: { context: AudioContext; master: GainNode; reverb: ConvolverNode } | undefined;
   let chordTimer: number | undefined;
   let bellTimer: number | undefined;

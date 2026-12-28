@@ -4,6 +4,8 @@ import { showToast } from './toast';
 export interface FullPicture {
   readonly isOn: boolean;
   enter(): void;
+  // without filling the screen or a hint how to get back
+  hideControls(): void;
   leave(): void;
 }
 
@@ -40,6 +42,7 @@ export function createFullPicture(onChange: () => void): FullPicture {
       return isOn;
     },
     enter,
+    hideControls: () => show(true),
     leave,
   };
 }

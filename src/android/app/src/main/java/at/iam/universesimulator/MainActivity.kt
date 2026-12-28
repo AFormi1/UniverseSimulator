@@ -1,6 +1,6 @@
 package at.iam.universesimulator
 
-import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -18,29 +18,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
+    private val client = SimulatorWebViewClient(this, BuildConfig.SITE_URL, ::offerRetry)
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val transparentBars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(transparentBars, transparentBars)
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
-        webView = WebView(this).apply {
-            setBackgroundColor(getColor(R.color.space))
-            settings.javaScriptEnabled = true
-            // the place for "Mein Himmel" is kept there
-            settings.domStorageEnabled = true
-            // the system font size would break the layout of the bars
-            settings.textZoom = 100
-            webViewClient = SimulatorWebViewClient(this@MainActivity)
-            webChromeClient = SimulatorChromeClient(this@MainActivity, ::showFullScreen, ::hideFullScreen)
-        }
+        webView = createSimulatorWebView(this, client)
+        webView.webChromeClient = SimulatorChromeClient(this, ::showFullScreen, ::hideFullScreen)
         root = FrameLayout(this).apply { addView(webView) }
         setContentView(root)
         keepClearOfSystemBars(webView)
         onBackPressedDispatcher.addCallback(this) { goBack() }
-        webView.loadUrl(SimulatorWebViewClient.START_URL)
+        client.loadPage(webView)
     }
 
     override fun onResume() {
@@ -78,6 +69,14 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript("window.SIM?.goBack() ?? false") { hasGoneBack ->
             if (hasGoneBack != "true") moveTaskToBack(true)
         }
+    }
+
+    private fun offerRetry(view: WebView) {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.page_unreachable)
+            .setPositiveButton(R.string.retry) { _, _ -> client.loadPage(view) }
+            .setCancelable(false)
+            .show()
     }
 
     private fun showFullScreen(picture: View) {

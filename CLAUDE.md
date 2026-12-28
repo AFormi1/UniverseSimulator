@@ -180,9 +180,16 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Neue Version:** `versionCode` und `versionName` in `src/android/app/build.gradle.kts` erhöhen.
 - **Keine Logik in Kotlin:** Alles steckt in der Webseite. Kotlin lädt sie nur, dazu Vollbild, Standort, Zurück-Taste und Links.
 - **Zurück-Taste** ruft `SIM.goBack()`. Ist dort nichts mehr zu schließen, geht die App in den Hintergrund.
-- **Die Seite kommt vom Server** (`START_URL` in `SimulatorWebViewClient.kt`), ohne Internet läuft die App nicht. Änderungen an der Seite brauchen darum keine neue App, nur eine neue Veröffentlichung des Webservers. Ändert sich die Adresse, braucht es eine neue App.
+- **Die Seite kommt vom Server** (`siteUrl` in `build.gradle.kts`). Änderungen an der Seite brauchen darum keine neue App, nur eine neue Veröffentlichung des Webservers. Ohne Netz zeigt die App die zuletzt geladene Seite aus dem Zwischenspeicher (`useCopy` in `SimulatorWebViewClient.kt`).
+- **Lokal testen:** `assembleDebug -PsiteUrl=http://10.0.2.2:5110/universesimulator/` zeigt im Emulator den Server am PC. Nur Debug-Builds dürfen ohne https laden. Den Emulator mit `-gpu host` starten: Mit Software-Grafik wurde der Live-Hintergrund nach wenigen Sekunden schwarz.
+- **Live-Hintergrund** (`GalaxyWallpaperService.kt`): zeigt `/dynamicBackground` hinter den App-Symbolen. Einstellen: App-Icon gedrückt halten, „Als Hintergrund“. Android gibt einem Hintergrund nur eine Zeichenfläche, darum läuft die WebView auf einer eigenen virtuellen Anzeige, die dorthin zeichnet. Ist er nicht zu sehen, steht er still.
 - **Links** öffnet alle der Browser, auch die Lizenztexte.
 - **Icon** nie von Hand ändern, immer über `Core/scripts/make-icons.mjs`.
+
+### Hintergrund
+
+- **Adresse** `/dynamicBackground` zeigt nur das Bild mit den Objektnamen, von oben in 2D und mit 30 Bildern pro Sekunde (`isBackground` in `app.ts`). Leisten, Musik und alle Eingaben sind aus. Die nächste Ebene wird dort nicht vorgeladen, weil niemand zoomt. `?target=solar-system` wählt einen Bereich aus `REGION_LINKS`, ohne oder mit unbekanntem Ziel kommt die Milchstraße (`Core/src/background.ts`).
+- **Dieselbe Seite:** Der Webserver liefert dort `index.html` aus (`Program.cs`), `npm run dev` auch. Andere Webserver brauchen dafür eine eigene Regel.
 
 ### Webserver
 

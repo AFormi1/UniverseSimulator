@@ -7,9 +7,18 @@ builder.Services.AddResponseCompression(options =>
 
 var app = builder.Build();
 
-// nginx passes the URL path on unchanged, e.g. /universe/
+// nginx passes the URL path on unchanged, e.g. /universesimulator/
 app.UsePathBase(app.Configuration["PATH_BASE"]);
 app.UseResponseCompression();
+app.Use((context, next) =>
+{
+    // The page itself sees from the address that it is to be a background, see background.ts.
+    if (context.Request.Path == "/dynamicBackground")
+    {
+        context.Request.Path = "/";
+    }
+    return next(context);
+});
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
 {

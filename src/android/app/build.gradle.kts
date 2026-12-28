@@ -11,8 +11,11 @@ android {
         applicationId = "at.iam.universesimulator"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
+        // a debug build can show a local server instead: -PsiteUrl=http://10.0.2.2:5110/universesimulator/
+        val siteUrl = providers.gradleProperty("siteUrl").getOrElse("https://example.org/universesimulator/")
+        buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
     }
 
     buildTypes {

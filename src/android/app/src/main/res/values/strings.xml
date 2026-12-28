@@ -3,4 +3,8 @@
     <string name="app_name">UniverseSimulator</string>
     <string name="page_unreachable">Der Simulator ist gerade nicht erreichbar. Bitte prüfe deine Internetverbindung.</string>
     <string name="retry">Erneut versuchen</string>
+    <string name="wallpaper_name">Milchstraße</string>
+    <string name="wallpaper_description">Die Milchstraße von oben, sie dreht sich langsam.</string>
+    <string name="set_wallpaper">Als Hintergrund</string>
+    <string name="wallpaper_unsupported">Dieses Gerät unterstützt keine Live-Hintergründe.</string>
 </resources>

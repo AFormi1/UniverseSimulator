@@ -76,6 +76,8 @@ const LABEL_TOP_GAP = 16;
 const GATE_MARGIN = 1.02;
 // how much the view may grow while a journey halts
 const MAX_DRIFT_GROWTH = 1.6;
+// 30 pictures per second are enough behind other things and spare the battery, a little less evens out the clock
+const BACKGROUND_FRAME_MS = 30;
 
 export interface App {
   readonly state: AppState;
@@ -101,6 +103,8 @@ interface AppOptions {
   loadJourneys(): Promise<readonly Journey[]>;
   loadFlights(): Promise<readonly FlightPlan[]>;
   readonly passages: readonly Passage[];
+  // only the picture from above in 2D with its names, without sound, controls and any input
+  readonly isBackground: boolean;
 }
 
 function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
@@ -114,7 +118,7 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export function startApp(
   initialLevel: Level,
-  { regionLinks, outermostRegionId, credits, passages, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
+  { regionLinks, outermostRegionId, credits, passages, isBackground, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
 ): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
@@ -124,7 +128,7 @@ export function startApp(
   // levels with the same timeline go on where the other one stopped
   const clocks = new Map<Timeline, Clock>();
   const rig = new CameraRig();
-  const music = createMusic(level.moodOf(null, state.regionId));
+  const music = createMusic(level.moodOf(null, state.regionId), !isBackground);
   let labels: LabelLayer;
   let isChangingLevel = false;
   // the last fade to another level
@@ -1000,7 +1004,8 @@ export function startApp(
       lastCardRefreshMs = nowMs;
       refreshLive();
     }
-    followLevel();
+    // nobody zooms a background, so the next level is not even loaded
+    if (!isBackground) followLevel();
   }
 
   function updateLabelInset(): void {
@@ -1054,6 +1059,15 @@ export function startApp(
     else if (state.card) closeCard();
     else return false;
     return true;
+  }
+
+  function showAsBackground(): void {
+    document.body.classList.add('background');
+    fullPicture.hideControls();
+    setDimension(2);
+    renderer.setAnimationLoop((nowMs) => {
+      if (nowMs - lastFrameMs >= BACKGROUND_FRAME_MS) frame(nowMs);
+    });
   }
 
   function changeRate(step: number): void {
@@ -1180,7 +1194,7 @@ export function startApp(
   onClick('#flights-open', () => void flightDialog.open());
   const timeDialog = createTimeDialog({ jumpTo, jumpToToday });
 
-  attachKeyboard({
+  if (!isBackground) attachKeyboard({
     isBlocked: () =>
       [timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner, flightDialog].some(({ isOpen }) => isOpen),
     togglePlay,
@@ -1198,7 +1212,7 @@ export function startApp(
     },
     changeRate,
   });
-  attachPointerInput(canvas, {
+  if (!isBackground) attachPointerInput(canvas, {
     startDrag() {
       approach = null;
       journeyPlayer.pause();
@@ -1223,7 +1237,8 @@ export function startApp(
   showLevel(initialLevel);
   goTo('');
   resize();
-  renderer.setAnimationLoop(frame);
+  if (isBackground) showAsBackground();
+  else renderer.setAnimationLoop(frame);
 
   return { state, camera: rig, renderer, goTo, openRegion, lookAroundFrom, setScaleMode, setDimension, jumpTo, goBack, frame };
 }

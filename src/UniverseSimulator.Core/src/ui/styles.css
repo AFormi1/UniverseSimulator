@@ -18,6 +18,8 @@ button:hover{background:rgba(255,255,255,.08)}
 #afterimage{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;mask-composite:intersect}
 #scale[hidden],#now[hidden]{display:none}
 .full-picture :is(#top,#card,#viewpoint,#journey,#dock,#flight){display:none}
+.background{pointer-events:none}:root:has(.background){touch-action:none;user-select:none}
+.background>:not(#cv,#afterimage,#labels){display:none!important}
 #top{position:fixed;top:12px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
 #top>*{pointer-events:auto}
 h1{font-size:24px;line-height:1.1;font-weight:600;margin:0 auto 0 0}
