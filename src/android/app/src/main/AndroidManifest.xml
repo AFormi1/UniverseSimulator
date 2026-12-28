@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- only for "Mein Himmel"; there is no internet permission, so nothing can leave the phone -->
+    <!-- the page comes from the web server -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- only for "Mein Himmel", the page keeps the place on the phone -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <uses-feature

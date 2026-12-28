@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">UniverseSimulator</string>
-    <string name="close">Schließen</string>
+    <string name="page_unreachable">Der Simulator ist gerade nicht erreichbar. Bitte prüfe deine Internetverbindung.</string>
+    <string name="retry">Erneut versuchen</string>
 </resources>
