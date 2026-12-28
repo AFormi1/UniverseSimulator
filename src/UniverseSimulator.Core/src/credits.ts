@@ -109,9 +109,20 @@ export const CREDITS: readonly Credit[] = [
     remark: 'Bahn von A und B. Ort von Proxima: Kervella u. a. 2017, arXiv 1611.03495. Nur Messwerte.',
   },
   {
+    usedFor: 'Asteroidengürtel, Kuipergürtel und Oortsche Wolke',
+    source: { text: 'NASA Science', url: 'https://science.nasa.gov/solar-system/' },
+    remark: 'Nur Zahlen, gerundet. Texte und Aussehen sind von uns.',
+  },
+  {
     usedFor: 'Positionen der Planeten',
     source: { text: 'Astronomy Engine von Don Cross', url: 'https://github.com/cosinekitty/astronomy' },
     license: licenseText('astronomy-engine.txt', 'MIT-Lizenz'),
+  },
+  {
+    usedFor: 'Bahn von Voyager 1',
+    source: { text: 'NASA/JPL Horizons, Solar System Dynamics Group', url: 'https://ssd.jpl.nasa.gov/horizons/' },
+    remark:
+      'Auswahl von Punkten, nahe Erde, Jupiter und Saturn an unsere Planetenpositionen angepasst. Vor 1981 laut JPL nur grob genau. Das Aussehen der Sonde ist von uns.',
   },
   {
     usedFor: '3D-Darstellung',

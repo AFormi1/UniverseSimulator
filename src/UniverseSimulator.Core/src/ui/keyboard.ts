@@ -3,6 +3,7 @@ interface KeyboardActions {
   togglePlay(): void;
   openSearch(): void;
   openJourneys(): void;
+  openFlights(): void;
   toggleFullPicture(): void;
   zoom(factor: number): void;
   showOverview(): void;
@@ -26,6 +27,9 @@ export function attachKeyboard(actions: KeyboardActions): void {
         break;
       case 'r':
         actions.openJourneys();
+        break;
+      case 'm':
+        actions.openFlights();
         break;
       case 'f':
         actions.toggleFullPicture();

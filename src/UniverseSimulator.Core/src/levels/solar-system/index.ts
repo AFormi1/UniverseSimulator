@@ -1,4 +1,5 @@
 import { MathUtils, Scene, SphereGeometry, Vector3 } from 'three';
+import { OVERVIEW_POLAR_ANGLE } from '../../engine/camera-rig';
 import { CALENDAR_RATES } from '../../engine/clock';
 import type { Level, LevelFrame, LevelLabel } from '../../engine/level';
 import { DAY_MS, DEG_TO_RAD, mix } from '../../engine/math';
@@ -6,13 +7,15 @@ import { prefersReducedMotion } from '../../engine/motion';
 import { formatDate, formatWeekdayTime } from '../../ui/format';
 import { LIGHT_YEAR_AU } from '../shared/units';
 import { updateRotation, type SpinningBody } from './body-rotation';
-import { createBodyState, findState, updateBodyPositions } from './body-state';
-import { BODIES, SUN_ID, type CelestialBody } from './data/bodies';
+import { createBodyState, findState, updateBodyPositions, type BodyState } from './body-state';
+import { BODIES, EARTH_ID, SUN_ID, type CelestialBody } from './data/bodies';
 import { HISTORIC_MOMENTS } from './data/moments';
 import { moodFor } from './data/moods';
+import { PROBES } from './data/probes';
 import { HOME_REGION_ID, REGIONS } from './data/regions';
+import { OORT_CLOUD_ID, ZONES } from './data/zones';
 import { DisplayScale } from './display-scale';
-import { createClosestApproachFinder, describeBody } from './facts';
+import { createClosestApproachFinder, describeBody, describeProbe } from './facts';
 import { GALACTIC_FRAME } from './galactic-frame';
 import { horizonFrame } from './horizon-frame';
 import { createAsteroidBelts } from './objects/asteroid-belts';
@@ -20,12 +23,15 @@ import { createBodyMeshFactory, type BodyMesh } from './objects/body-mesh';
 import { createCometTail } from './objects/comet-tail';
 import { createDistanceRings, MAX_LABEL_DISTANCE } from './objects/distance-rings';
 import { createHorizon } from './objects/horizon';
+import { createOortCloud } from './objects/oort-cloud';
 import { createOrbitLine, type OrbitLine } from './objects/orbit-line';
 import { createPlanetRing, type PlanetRing } from './objects/planet-ring';
+import { createProbeScene, type ProbeScene } from './objects/probe-scene';
 import { createSkyMap } from './objects/sky-map';
 import { createStarField } from './objects/star-field';
 import { createSurfaceMap, type SurfaceMap } from './objects/surface-map';
 import { createSunHalo } from './objects/sun-halo';
+import { createZoneLabel } from './objects/zone-label';
 import { findUpcomingMoments } from './upcoming-moments';
 
 const TIME_RANGE = { minMs: Date.UTC(1600, 0, 1), maxMs: Date.UTC(2399, 11, 31) };
@@ -52,9 +58,22 @@ const MAX_WATCHED_TURNS_PER_SECOND = 0.12;
 const INITIAL_RATE_INDEX = 4;
 // a focused body further from the middle than this share of the camera distance has been moved away by the user
 const MAX_CENTERED_OFFSET = 0.3;
+// camera distance to a zone, in its radii, at which all of it fits in
+const ZONE_VIEW_RADII = 2.5;
+// how close the camera gets while a zone is focused, as a share of its radius: right up to the Sun, also in the smallest
+const ZONE_CORE_SHARE = 0.11;
+// largest radius of a planet that a probe passes, as a share of the distance between both
+const MAX_PASSED_RADIUS = 0.2;
+// camera distance to a probe, in distances between the probe and the nearest planet, at which both fit in
+const PROBE_VIEW_DISTANCE = 2.9;
+// in AU, only limits the zoom
+const PROBE_RADIUS = 1e-7;
 
 const viewHeightAt = (distance: number, frame: LevelFrame): number =>
   2 * distance * Math.tan((frame.camera.fov / 2) * DEG_TO_RAD);
+
+// looks from slightly off the Sun
+const litSideAzimuth = ({ x, z }: Vector3): number => Math.atan2(-x, -z) + 0.75;
 
 // the only body whose sky can be seen from a place on the ground
 const HORIZON_BODY_ID = 'Earth';
@@ -119,11 +138,36 @@ export function createSolarSystem(): Level {
   const skyMap = createSkyMap(scene);
   const horizon = createHorizon(scene);
   const updateAsteroidBelts = createAsteroidBelts(scene, scale.uniforms);
+  const updateOortCloud = createOortCloud(scene, scale);
   const updateCometTail = createCometTail(scene);
   const distanceRings = createDistanceRings(scene, scale);
   const findClosestApproach = createClosestApproachFinder(TIME_RANGE.maxMs);
 
-  const bodyRadius = (id: string): number => scale.bodyRadius(findState(states, id).body);
+  const zones = new Map(ZONES.map((zone) => [zone.id, { zone, ...createZoneLabel(zone, scale) }]));
+
+  // drawn last, in front of everything else
+  const probes = new Map(PROBES.map((probe) => [probe.id, createProbeScene(scene, scale, probe)]));
+  let shownProbe: ProbeScene | null = null;
+
+  // the Sun is in the middle of a zone and of the way of a probe
+  const findCenterState = (id: string): SceneBody =>
+    findState(states, zones.has(id) || probes.has(id) ? SUN_ID : id);
+
+  const bodyRadius = (id: string): number => {
+    const { body, enlargementShare } = findState(states, id);
+    return scale.bodyRadius(body, enlargementShare);
+  };
+
+  // an enlarged planet would swallow a probe that passes it
+  function enlargementShareOf({ body, au }: BodyState): number {
+    if (!shownProbe || body.id === SUN_ID) return 1;
+    return scale.enlargementShareWithin(body, shownProbe.au.distanceTo(au) * MAX_PASSED_RADIUS);
+  }
+
+  const nearestPlanetDistance = ({ au }: ProbeScene): number =>
+    Math.min(
+      ...[...states.values()].filter(({ body }) => body.orbit.source === 'planet').map((planet) => planet.au.distanceTo(au)),
+    );
 
   const closeUpRadii = (body: CelestialBody): number => {
     if (body.hasTail) return 60;
@@ -149,7 +193,7 @@ export function createSolarSystem(): Level {
   }
 
   function isFocusCentered(frame: LevelFrame): boolean {
-    const offset = findState(states, frame.focusId).position.distanceTo(frame.origin);
+    const offset = findCenterState(frame.focusId).position.distanceTo(frame.origin);
     return offset < frame.cameraDistance * MAX_CENTERED_OFFSET;
   }
 
@@ -171,7 +215,7 @@ export function createSolarSystem(): Level {
 
   function updateBody(state: SceneBody, frame: LevelFrame): void {
     const { body, position, mesh, orbit, ring } = state;
-    const focusState = findState(states, frame.focusId);
+    const focusState = findCenterState(frame.focusId);
     const focus = focusState.body;
     const isInside = frame.insideTargetId === body.id;
     const planet = body.parentId ? findState(states, body.parentId) : undefined;
@@ -194,7 +238,7 @@ export function createSolarSystem(): Level {
     state.isShown = !planet || isMoonShown(state, planet, frame);
     state.detail += (Number(state.isShown) - state.detail) * easing;
 
-    const radius = scale.bodyRadius(body) * shrink * state.detail;
+    const radius = bodyRadius(body.id) * shrink * state.detail;
     mesh.scale.setScalar(radius);
 
     const uniforms = mesh.material.uniforms;
@@ -235,7 +279,7 @@ export function createSolarSystem(): Level {
     id: 'solar-system',
     viewLabel: '3D-Ansicht des Sonnensystems',
     scene,
-    targets: BODIES,
+    targets: [...BODIES, ...ZONES, ...PROBES],
     homeTargetId: SUN_ID,
     regions: REGIONS,
     homeRegionId: HOME_REGION_ID,
@@ -250,13 +294,18 @@ export function createSolarSystem(): Level {
       describe: (timeMs) => ({ title: formatDate(timeMs), detail: formatWeekdayTime(timeMs) }),
       moments: HISTORIC_MOMENTS,
       note:
-        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ.',
+        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, die Oortsche Wolke, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ.',
       findUpcomingMoments,
     },
-    labels: [...[...states.values()].map((state) => state.label), ...distanceRings.labels, ...horizon.labels, ...skyMap.labels],
+    labels: [
+      ...[...states.values(), ...zones.values(), ...probes.values()].map(({ label }) => label),
+      ...distanceRings.labels,
+      ...horizon.labels,
+      ...skyMap.labels,
+    ],
 
     rateIndexFor(id) {
-      if (id === null) return INITIAL_RATE_INDEX;
+      if (id === null || zones.has(id) || probes.has(id)) return INITIAL_RATE_INDEX;
       const { body } = findState(states, id);
       const { rotation } = body.parentId ? findState(states, body.parentId).body : body;
       if (!rotation || rotation.source === 'locked') return INITIAL_RATE_INDEX;
@@ -268,9 +317,15 @@ export function createSolarSystem(): Level {
     lightYearsAt: (radius) => DisplayScale.radiusAuAt(radius) / LIGHT_YEAR_AU,
     radiusAt: (lightYears) => scale.distance(lightYears * LIGHT_YEAR_AU),
 
-    updatePositions: (timeMs) => updateBodyPositions(states, timeMs, scale),
+    updatePositions(timeMs) {
+      shownProbe?.updatePosition(timeMs);
+      updateBodyPositions(states, timeMs, scale, enlargementShareOf);
+    },
+    showProbe: (id) => void (shownProbe = id === null ? null : (probes.get(id) ?? null)),
     anchorOf(id, cameraDistance) {
-      const { body, position } = findState(states, id);
+      const probe = probes.get(id);
+      if (probe) return probe.position;
+      const { body, position } = findCenterState(id);
       if (!body.parentId) return position;
       // from further away the view would sway with the moon's orbit
       const planetPosition = findState(states, body.parentId).position;
@@ -278,14 +333,29 @@ export function createSolarSystem(): Level {
       const planetShare = MathUtils.smoothstep(relativeDistance, MOON_CENTERED_DISTANCE, PLANET_CENTERED_DISTANCE);
       return position.clone().lerp(planetPosition, planetShare);
     },
-    radiusOf: bodyRadius,
+    radiusOf(id) {
+      if (probes.has(id)) return PROBE_RADIUS;
+      const zone = zones.get(id)?.zone;
+      return zone ? scale.distance(zone.outerAu) * ZONE_CORE_SHARE : bodyRadius(id);
+    },
     rotationOf(id) {
+      if (zones.has(id) || probes.has(id)) return null;
       const { body, rotation } = findState(states, id);
       return body.rotation ? rotation : null;
     },
     horizonOf: (id, place, timeMs) => (id === HORIZON_BODY_ID ? horizonFrame(place, timeMs) : null),
 
-    closeUpPose(id, { azimuth, isNarrow }) {
+    closeUpPose(id, { azimuth, isNarrow, widthShare }) {
+      const zone = zones.get(id)?.zone;
+      if (zone) {
+        const distance = (scale.distance(zone.outerAu) * ZONE_VIEW_RADII) / widthShare;
+        return { distance, polarAngle: OVERVIEW_POLAR_ANGLE, azimuth };
+      }
+      const probe = probes.get(id);
+      if (probe) {
+        const distance = (nearestPlanetDistance(probe) * PROBE_VIEW_DISTANCE) / widthShare;
+        return { distance, polarAngle: OVERVIEW_POLAR_ANGLE, azimuth: litSideAzimuth(probe.position) };
+      }
       const { body, position } = findState(states, id);
       const radius = bodyRadius(id);
       // from higher up a planet hides its moons less, a narrow screen needs more distance to fit them in
@@ -295,8 +365,7 @@ export function createSolarSystem(): Level {
       return {
         distance: radius * closeUpRadii(body) * (isNarrow ? narrowFactor : 1),
         polarAngle,
-        // looks at the lit side from slightly off the Sun
-        azimuth: Math.atan2(-position.x, -position.z) + 0.75,
+        azimuth: litSideAzimuth(position),
       };
     },
 
@@ -318,7 +387,9 @@ export function createSolarSystem(): Level {
 
     updateObjects(frame) {
       // the real belts are far too faint to be seen from the ground
-      updateAsteroidBelts(frame.timeMs, !frame.horizon);
+      updateAsteroidBelts(frame.timeMs, !frame.horizon, frame.isTargetFocused ? frame.focusId : null);
+      const isOortCloudShown = updateOortCloud(frame);
+      for (const [id, { update }] of zones) update(frame, id !== OORT_CLOUD_ID || isOortCloudShown);
       const up = frame.horizon && new Vector3(0, 1, 0).applyQuaternion(frame.horizon);
       for (const state of states.values()) {
         updateBody(state, frame);
@@ -335,10 +406,16 @@ export function createSolarSystem(): Level {
         updateCometTail({ head: mesh.position, position, distanceAu: au.length(), logAmount: scale.logAmount });
       }
       distanceRings.update(frame.origin, frame.cameraDistance);
+      const surroundings = { earth: findState(states, EARTH_ID).position, sun: sun.position };
+      for (const probe of probes.values()) probe.update(frame, probe === shownProbe ? surroundings : null);
     },
 
-    moodOf: (id) => moodFor(id === null ? null : findState(states, id).body),
-    factsOf: (id, timeMs) => describeBody(states, id, timeMs),
-    shortcutOf: (id, timeMs) => findClosestApproach(findState(states, id).body, timeMs),
+    moodOf: (id) => moodFor(id === null || zones.has(id) || probes.has(id) ? null : findState(states, id).body),
+    factsOf(id, timeMs) {
+      const probe = probes.get(id);
+      if (probe) return describeProbe(probe.probe.path, findState(states, EARTH_ID).au, timeMs);
+      return [...(zones.get(id)?.zone.facts ?? describeBody(states, id, timeMs))];
+    },
+    shortcutOf: (id, timeMs) => findClosestApproach(findCenterState(id).body, timeMs),
   };
 }

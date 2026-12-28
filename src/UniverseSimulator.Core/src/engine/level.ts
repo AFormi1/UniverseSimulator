@@ -11,6 +11,12 @@ export interface FocusTarget {
   readonly description: string;
   // the smallest region it is shown in, however close the camera is; without it only the distance counts
   readonly regionId?: string;
+  // it surrounds the middle of its level, so there is no single place to look around from
+  readonly isAroundCenter?: boolean;
+  // true distances would put it far out of reach
+  readonly needsDefaultScale?: boolean;
+  // a space probe, which is not there otherwise
+  readonly isOnlyInFlight?: boolean;
 }
 
 export interface Moment {
@@ -138,6 +144,8 @@ export interface LevelFrame {
   readonly insideTargetId: string | null;
   // see Level.horizonOf, null while the horizon is not shown
   readonly horizon: Quaternion | null;
+  // see FlightPlayer.lookFrame, null while the camera is not on board of a probe
+  readonly probeLookFrame: Quaternion | null;
   readonly isSkyMapShown: boolean;
   readonly origin: Vector3;
   readonly camera: PerspectiveCamera;
@@ -165,6 +173,8 @@ export interface Level {
   // Index into the rates of the timeline at which a target is good to watch, null stands for a whole region.
   rateIndexFor(targetId: string | null): number;
   updatePositions(timeMs: number): void;
+  // makes a probe appear for its flight, null hides it; only in levels that have some
+  showProbe?(targetId: string | null): void;
   // turns galactic directions into the scene: x to the galactic centre, y to the north pole of the galaxy
   galacticFrame(): Quaternion;
   // size of a view at the default scale, and the other way round
@@ -177,7 +187,7 @@ export interface Level {
   rotationOf(targetId: string): Quaternion | null;
   // turns directions at the place, with x to the east and y up, into the scene; null where there is no such view
   horizonOf(targetId: string, place: Place, timeMs: number): Quaternion | null;
-  closeUpPose(targetId: string, view: { azimuth: number; isNarrow: boolean }): Pose;
+  closeUpPose(targetId: string, view: { azimuth: number; isNarrow: boolean; widthShare: number }): Pose;
   createScaleTransition(mode: number): Transition;
   createFlattenTransition(isFlat: boolean): Transition;
   updateObjects(frame: LevelFrame): void;

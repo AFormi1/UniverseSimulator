@@ -107,21 +107,25 @@ export class CameraRig {
   }
 
   // the field of view belongs to the height, so an upright screen has to be further away to show the same width
-  private get widthShare(): number {
+  get widthShare(): number {
     return Math.min(1, this.width / this.height);
   }
 
-  // half of what fits into the height of the view
+  // half of what fits into the narrower side of the view
   get viewRadius(): number {
-    return this.distance * HALF_FIELD_TANGENT;
+    return this.viewRadiusAt(this.distance);
   }
 
   set viewRadius(radius: number) {
     this.distance = this.distanceFor(radius);
   }
 
+  viewRadiusAt(distance: number): number {
+    return distance * HALF_FIELD_TANGENT * this.widthShare;
+  }
+
   distanceFor(viewRadius: number): number {
-    return viewRadius / HALF_FIELD_TANGENT;
+    return viewRadius / (HALF_FIELD_TANGENT * this.widthShare);
   }
 
   // where the point looked at is on the screen, in pixels from the top
@@ -171,7 +175,7 @@ export class CameraRig {
   }
 
   overviewDistance(radius: number): number {
-    return (radius / (HALF_FIELD_TANGENT * this.widthShare)) * 0.95;
+    return this.distanceFor(radius) * 0.95;
   }
 
   // Continues a view of another level: first with the same orientation, then it turns to the usual view while the user
@@ -215,7 +219,12 @@ export class CameraRig {
 
   // Like a flight, but made to be watched: it takes its time and zooms out on the way if the target is far away.
   // Another part of the trip with the given length may follow, then it keeps its speed.
-  travelTo(pose: Pose, focusPosition: Vector3, followingLength: number, onLanded: () => void): void {
+  travelTo(
+    pose: Pose,
+    focusPosition: Vector3,
+    { followingLength, canDriftOutward }: { followingLength: number; canDriftOutward: boolean },
+    onLanded: () => void,
+  ): void {
     // another trip has been given up on the way
     if (this.flight) this.travelSpeed = DRIFT_SPEED;
     this.center.add(this.pan);
@@ -223,7 +232,7 @@ export class CameraRig {
     const zoomPath = this.travelPath(this.center.distanceTo(focusPosition), this.distance, pose.distance);
     const { length } = zoomPath;
     const isEndingInward = zoomPath.at(1).viewHeight < zoomPath.at(0.98).viewHeight;
-    const driftZoomRate = DRIFT_SPEED * CURVATURE * (isEndingInward ? -1 : 1);
+    const driftZoomRate = DRIFT_SPEED * CURVATURE * (isEndingInward || !canDriftOutward ? -1 : 1);
     let travelled = 0;
     const path: FlightPath = {
       advance: (deltaSeconds) => {

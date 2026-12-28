@@ -1,7 +1,8 @@
 // appended to SCALE_GLSL
-// height, node, brightness of the belt, rank from the brightest 0 to the faintest 1
+// height, node, 1 in the Kuiper belt, rank from the brightest 0 to the faintest 1
 attribute vec4 o;
 uniform float day, px;
+uniform vec2 beltBrightness;
 varying float v;
 
 // sizes are the radius of a belt as a share of half the view height
@@ -18,6 +19,6 @@ void main() {
   float visibility = clamp((shown - o.w) / (.3 * shown), 0., 1.);
   // from far away the belt is too small to see, from close by there is only empty space between its members
   float fade = smoothstep(.12, .4, size) * (1. - smoothstep(3., 9., size));
-  v = o.z * mix(1., .35, sqrt(o.w)) * visibility * fade;
+  v = mix(beltBrightness.x, beltBrightness.y, o.z) * mix(1., .35, sqrt(o.w)) * visibility * fade;
   gl_PointSize = px * 1.5;
 }

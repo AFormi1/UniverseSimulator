@@ -8,6 +8,7 @@ import {
 import { advanceTime, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
 import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, SearchEntry, Timeline, Transition } from './engine/level';
+import { createFlightPlayer, type FlightPlan, type FlightView } from './engine/flight';
 import { createJourneyPlayer, type Journey } from './engine/journey';
 import { prefersReducedMotion } from './engine/motion';
 import { createMusic } from './engine/music';
@@ -20,6 +21,8 @@ import { createClock, createState, type AppState, type Clock, type LookMode } fr
 import { createCreditsDialog, type Credit } from './ui/credits-dialog';
 import { createDissolve } from './ui/dissolve';
 import { createDock } from './ui/dock';
+import { createFlightBar } from './ui/flight-bar';
+import { createFlightDialog } from './ui/flight-dialog';
 import { createFullPicture } from './ui/full-picture';
 import { onClick, query } from './ui/dom';
 import { createInfoCard } from './ui/info-card';
@@ -42,6 +45,8 @@ const VIEWPOINT_SCALE_MODE = 1;
 // from the ground the bodies have their true size too
 const HORIZON_SCALE_MODE = 2;
 const HORIZON_VIEW_HEIGHT = 0.4;
+// next to a space probe the enlarged planets help to find the way, on board everything has its true size
+const FLIGHT_SCALE_MODES: Record<FlightView, number> = { outside: 1, onboard: 2 };
 // 1 hour per second, a faster turning sky is hard to watch
 const MAX_COROTATION_RATE_INDEX = 2;
 // as long as the transition of #cv in styles.css
@@ -53,10 +58,15 @@ const PRELOAD_GROWTH = 2000;
 // The target moves to the middle while zooming in, so the pointer is soon somewhere else. A hand is never quite still,
 // up to this many pixels it still means the same target.
 const APPROACH_TOLERANCE = 60;
+// between the two taps of a double one, in pixels
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_TOLERANCE = 30;
 // between the controls at the top and a name below them
 const LABEL_TOP_GAP = 16;
 // how far a journey goes beyond the edge of a passage
 const GATE_MARGIN = 1.02;
+// how much the view may grow while a journey halts
+const MAX_DRIFT_GROWTH = 1.6;
 
 export interface App {
   readonly state: AppState;
@@ -80,6 +90,7 @@ interface AppOptions {
   loadLevel(levelId: string): Promise<Level>;
   loadSearchEntries(): Promise<readonly SearchEntry[]>;
   loadJourneys(): Promise<readonly Journey[]>;
+  loadFlights(): Promise<readonly FlightPlan[]>;
   readonly passages: readonly Passage[];
 }
 
@@ -94,7 +105,7 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export function startApp(
   initialLevel: Level,
-  { regionLinks, outermostRegionId, credits, passages, loadLevel, loadSearchEntries, loadJourneys }: AppOptions,
+  { regionLinks, outermostRegionId, credits, passages, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
 ): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
@@ -124,8 +135,13 @@ export function startApp(
   let labelTopInset = 0;
   // what zooming in leads to, see APPROACH_TOLERANCE
   let approach: (ScreenPoint & { targetId: string | null }) | null = null;
+  let previousTap: (ScreenPoint & { readonly targetId: string; readonly timeMs: number }) | null = null;
   // restored when the camera leaves the inside of a body
   let outsideView: Pick<AppState, 'scaleMode' | 'dimension'> | null = null;
+  // restored after a flight
+  let stateBeforeFlight: (Clock & Pick<AppState, 'dimension'>) | null = null;
+  // suited the flight in the previous frame
+  let flightPose: Pose | null = null;
 
   let regionsBySize: Region[];
 
@@ -161,10 +177,12 @@ export function startApp(
     return target;
   };
 
+  const canLookAroundFrom = (id: string): boolean => state.insideTargetId !== id && !findTarget(id).isAroundCenter;
+
   const focusAnchor = () => level.anchorOf(state.focusId, rig.distance);
 
   const targetPose = (id: string, ofLevel = level): Pose =>
-    ofLevel.closeUpPose(id, { azimuth: rig.azimuth, isNarrow: width < NARROW_WIDTH });
+    ofLevel.closeUpPose(id, { azimuth: rig.azimuth, isNarrow: width < NARROW_WIDTH, widthShare: rig.widthShare });
 
   // the region that shows a target from close by
   const regionIdOf = (targetId: string): string => regionIdAt(targetPose(targetId).distance, targetId);
@@ -174,6 +192,7 @@ export function startApp(
 
   function refreshLive(): void {
     dock.showTime(state.timeMs);
+    flightBar.refresh(flightPlayer.state, level.timeline.describe(state.timeMs).title);
     if (state.card === 'target') {
       infoCard.showFacts(
         level.factsOf(state.cardTargetId, state.timeMs),
@@ -196,12 +215,12 @@ export function startApp(
     infoCard.show(cardSubject());
     const isFocused = state.isTargetFocused && state.focusId === state.cardTargetId;
     infoCard.showActions(
-      state.card === 'target'
-        ? { canFly: !isFocused || state.insideTargetId !== null, canLookAround: state.insideTargetId !== state.cardTargetId }
+      state.card === 'target' && !flightPlayer.state
+        ? { canFly: !isFocused || state.insideTargetId !== null, canLookAround: canLookAroundFrom(state.cardTargetId) }
         : null,
     );
     viewpointBar.refresh(
-      state.insideTargetId === null
+      state.insideTargetId === null || flightPlayer.state
         ? null
         : {
             name: findTarget(state.insideTargetId).name,
@@ -228,7 +247,13 @@ export function startApp(
   // resolves on landing
   function travelToPose(pose: Pose, followingLength = 0): Promise<void> {
     approach = null;
-    return new Promise((resolve) => rig.travelTo(poseInDimension(pose), focusAnchor(), followingLength, resolve));
+    // the view would end up in the next level once the journey is over
+    const canDriftOutward = !passagesAt(level.lightYearsAt(rig.viewRadiusAt(pose.distance * MAX_DRIFT_GROWTH))).some(
+      ({ isInward }) => !isInward,
+    );
+    return new Promise((resolve) =>
+      rig.travelTo(poseInDimension(pose), focusAnchor(), { followingLength, canDriftOutward }, resolve),
+    );
   }
 
   function showInstantly({ scaleMode, dimension }: Pick<AppState, 'scaleMode' | 'dimension'>): void {
@@ -266,8 +291,104 @@ export function startApp(
     return direction.lengthSq() ? direction.normalize() : new Vector3(1, 0, 0);
   }
 
+  // the view of the flight, also after the user has changed it on the way
+  function showFlight(plan: FlightPlan, view: FlightView): void {
+    renderer.render(level.scene, rig.camera);
+    dissolve.start(rig.screenCenterY);
+    if (rig.isInside) rig.leaveInside();
+    rig.finishFlight();
+    approach = null;
+    followFlightTime();
+    showInstantly({ scaleMode: FLIGHT_SCALE_MODES[view], dimension: 3 });
+    state.focusId = plan.targetId;
+    state.isTargetFocused = true;
+    state.insideTargetId = view === 'onboard' ? plan.targetId : null;
+    rig.pan.set(0, 0, 0);
+    rig.centerOn(focusAnchor());
+    if (view === 'onboard') {
+      const lookFrame = flightLookFrame();
+      rig.enterInside(new Vector3(0, 0, -1).applyQuaternion(lookFrame));
+      rig.setLookFrame(lookFrame);
+    } else {
+      const pose = targetPose(plan.targetId);
+      flightPose = pose;
+      Object.assign(rig, pose);
+    }
+    refresh();
+  }
+
+  function followFlightTime(): void {
+    if (flightPlayer.state) state.timeMs = flightPlayer.state.timeMs;
+  }
+
+  const flightLookFrame = (): Quaternion => flightPlayer.lookFrame((id) => level.anchorOf(id, 0));
+
+  async function startFlight(plan: FlightPlan, view: FlightView): Promise<void> {
+    journeyPlayer.end();
+    await levelChange;
+    if (plan.levelId !== level.id) {
+      const change = changeLevel(plan.levelId);
+      levelChange = change.catch(() => {});
+      if (!(await change)) return;
+    }
+    resetViewpoint();
+    const { timeMs, isPlaying, rateIndex, dimension } = state;
+    stateBeforeFlight = { timeMs, isPlaying, rateIndex, dimension };
+    level.showProbe?.(plan.targetId);
+    flightPlayer.start(plan, view);
+    document.body.classList.add('in-flight');
+    state.lookMode = 'stars';
+    state.card = 'target';
+    state.cardTargetId = plan.targetId;
+    showFlight(plan, view);
+    resize();
+  }
+
+  // leaves the camera at the overview
+  function endFlight(): void {
+    if (!stateBeforeFlight) return;
+    const { dimension, ...clock } = stateBeforeFlight;
+    stateBeforeFlight = null;
+    renderer.render(level.scene, rig.camera);
+    dissolve.start(rig.screenCenterY);
+    if (rig.isInside) rig.leaveInside();
+    flightPlayer.end();
+    level.showProbe?.(null);
+    document.body.classList.remove('in-flight');
+    Object.assign(state, {
+      ...clock,
+      insideTargetId: null,
+      focusId: level.homeTargetId,
+      isTargetFocused: false,
+      regionId: level.homeRegionId,
+      card: null,
+    } satisfies Partial<AppState>);
+    showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension });
+    rig.pan.set(0, 0, 0);
+    rig.centerOn(focusAnchor());
+    Object.assign(rig, poseInDimension(overviewPose(level.homeRegionId)));
+    refresh();
+    resize();
+  }
+
+  // The camera keeps the probe and the nearest planet in the picture, both seen from their lit side. What the user has
+  // zoomed and turned stays on top of that.
+  function followFlight(deltaSeconds: number): void {
+    flightPlayer.advance(deltaSeconds);
+    followFlightTime();
+    level.updatePositions(state.timeMs);
+    if (rig.isInside || !flightPose) return;
+    const pose = targetPose(state.focusId);
+    const growth = pose.distance / flightPose.distance;
+    rig.pan.multiplyScalar(growth);
+    rig.distance *= growth;
+    rig.azimuth += pose.azimuth - flightPose.azimuth;
+    flightPose = pose;
+  }
+
   // flies to the body and then into it
   function lookAroundFrom(targetId: string): void {
+    endFlight();
     journeyPlayer.pause();
     resetViewpoint();
     rig.finishTransition();
@@ -527,6 +648,7 @@ export function startApp(
 
   // shows a region or a target, which may belong to another level
   async function openLink(link: RegionLink, options: { card?: boolean } = { card: true }): Promise<void> {
+    endFlight();
     journeyPlayer.pause();
     if (link.levelId !== level.id) {
       const change = changeLevel(link.levelId);
@@ -557,6 +679,7 @@ export function startApp(
 
   // Flies to a stop of a journey, through other levels where needed. Goes no further once it is not current any more.
   async function travelTo(stop: SearchEntry, isCurrent: () => boolean): Promise<void> {
+    endFlight();
     await levelChange;
     if (!isCurrent()) return;
     // a target with a level of its own is shown there
@@ -602,7 +725,7 @@ export function startApp(
 
   // zooming in or out leads from one region to the next
   function followRegion(): void {
-    if (rig.isFlying || journeyPlayer.isRunning) return;
+    if (rig.isFlying || journeyPlayer.isRunning || flightPlayer.state) return;
     const regionId = regionIdAt(rig.distance);
     if (regionId === state.regionId) return;
     state.regionId = regionId;
@@ -615,6 +738,7 @@ export function startApp(
 
   // an unknown id or the home target without a card shows the overview
   function goTo(targetId: string, options: { card?: boolean } = {}): void {
+    endFlight();
     journeyPlayer.pause();
     if (!hasTarget(targetId) || (targetId === level.homeTargetId && !options.card)) {
       flyToRegion(level.homeRegionId);
@@ -622,6 +746,9 @@ export function startApp(
     }
     resetViewpoint();
     rig.finishTransition();
+    if (findTarget(targetId).needsDefaultScale && state.scaleMode !== DEFAULT_SCALE_MODE) {
+      showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
+    }
     state.focusId = targetId;
     state.isTargetFocused = true;
     state.card = 'target';
@@ -654,7 +781,7 @@ export function startApp(
   // zooming in leads to the object under the pointer or else to the selected one
   function zoom(factor: number, pointer?: ScreenPoint): void {
     journeyPlayer.pause();
-    if (factor >= 1 || rig.isInside) {
+    if (factor >= 1 || rig.isInside || flightPlayer.state) {
       approach = null;
       rig.zoom(factor);
       return;
@@ -682,10 +809,29 @@ export function startApp(
     refresh();
   }
 
+  // The first tap already opens the card, which may move the picture, so the second one counts for the same object.
+  function tapObject(x: number, y: number): void {
+    const timeMs = performance.now();
+    if (
+      previousTap &&
+      timeMs - previousTap.timeMs < DOUBLE_TAP_MS &&
+      Math.hypot(previousTap.x - x, previousTap.y - y) < DOUBLE_TAP_TOLERANCE
+    ) {
+      goTo(previousTap.targetId, { card: true });
+      previousTap = null;
+      return;
+    }
+    const targetId = labels.pick(x, y);
+    previousTap = targetId === null ? null : { x, y, targetId, timeMs };
+    if (targetId !== null) showInfo(targetId);
+  }
+
   function setScaleMode(requestedMode: number): void {
+    endFlight();
     journeyPlayer.pause();
     const mode = requestedMode || (state.insideTargetId === null ? DEFAULT_SCALE_MODE : VIEWPOINT_SCALE_MODE);
-    if (state.regionId !== level.homeRegionId) {
+    const isFocusLost = state.isTargetFocused && findTarget(state.focusId).needsDefaultScale;
+    if (state.regionId !== level.homeRegionId || isFocusLost) {
       // only the home region exists at the other scales
       flyToRegion(level.homeRegionId);
       state.scaleMode = mode;
@@ -712,6 +858,7 @@ export function startApp(
     // looking around only makes sense in 3D
     if (dimension === 2) leaveViewpoint();
     if (dimension === state.dimension) return;
+    endFlight();
     journeyPlayer.pause();
     state.dimension = dimension;
     const isFlat = dimension === 2;
@@ -743,6 +890,7 @@ export function startApp(
   }
 
   function jumpTo(timeMs: number, targetId?: string): void {
+    endFlight();
     const { minMs, maxMs } = level.timeline.range;
     state.timeMs = Math.min(maxMs, Math.max(minMs, timeMs));
     state.isPlaying = false;
@@ -754,7 +902,8 @@ export function startApp(
   function frame(nowMs: number): void {
     const deltaSeconds = Math.min(0.1, (nowMs - lastFrameMs) / 1e3);
     lastFrameMs = nowMs;
-    if (advanceTime(state, deltaSeconds, level.timeline)) {
+    if (flightPlayer.state) followFlight(deltaSeconds);
+    else if (advanceTime(state, deltaSeconds, level.timeline)) {
       // the scene still shows the end, which fades into the start
       renderer.render(level.scene, rig.camera);
       dissolve.start(rig.screenCenterY);
@@ -765,23 +914,27 @@ export function startApp(
     rig.follow(focusAnchor(), deltaSeconds);
     hasLanded = wasFlying && !rig.isFlying;
     const minDistance = rig.isFlying ? 1e-12 : level.radiusOf(state.focusId) * 1.5;
-    const frameOfView = lookFrame();
+    const flight = flightPlayer.state;
+    const probeLookFrame = flight && rig.isInside ? flightLookFrame() : null;
+    const frameOfView = probeLookFrame ?? lookFrame();
     if (frameOfView) rig.updateLookFrame(frameOfView);
     rig.update(deltaSeconds, minDistance, level.maxDistance);
     dissolve.followZoom(rig.distance);
     followRegion();
     sharedUniforms.time.value = (nowMs / 1e3) % 1e4;
-    const playDirection = Math.sign(timeRate(state, level.timeline.rates));
+    const currentRate = flight ? flight.timeRate : timeRate(state, level.timeline.rates);
+    const playDirection = Math.sign(currentRate);
     sharedUniforms.playTime.value = (sharedUniforms.playTime.value + playDirection * deltaSeconds) % 1e4;
     sharedUniforms.org.value.copy(rig.origin);
     level.updateObjects({
       timeMs: state.timeMs,
-      timeRate: timeRate(state, level.timeline.rates),
+      timeRate: currentRate,
       deltaSeconds,
       focusId: state.focusId,
       isTargetFocused: state.isTargetFocused,
       insideTargetId: state.insideTargetId,
       horizon: state.lookMode === 'horizon' ? frameOfView : null,
+      probeLookFrame,
       isSkyMapShown: state.isSkyMapShown,
       origin: rig.origin,
       camera: rig.camera,
@@ -806,7 +959,8 @@ export function startApp(
     width = innerWidth;
     height = innerHeight;
     resizeRenderer(renderer, width, height);
-    const dockHeight = query('#dock').offsetHeight;
+    // one of them is hidden
+    const dockHeight = query('#dock').offsetHeight + query('#flight').offsetHeight;
     const isNarrow = width < NARROW_WIDTH;
     document.documentElement.style.setProperty('--dock', `${dockHeight}px`);
     const cardHeight = isNarrow && state.card ? query('#card').offsetHeight : 0;
@@ -816,6 +970,10 @@ export function startApp(
   }
 
   function togglePlay(): void {
+    if (flightPlayer.state) {
+      flightPlayer.togglePause();
+      return;
+    }
     state.isPlaying = !state.isPlaying;
     refresh();
   }
@@ -836,6 +994,7 @@ export function startApp(
     const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
     if (dialog) dialog.close();
     else if (fullPicture.isOn) fullPicture.leave();
+    else if (flightPlayer.state) endFlight();
     else if (state.insideTargetId !== null) leaveViewpoint();
     else if (journeyPlayer.state) journeyPlayer.end();
     else if (state.card) closeCard();
@@ -844,6 +1003,10 @@ export function startApp(
   }
 
   function changeRate(step: number): void {
+    if (flightPlayer.state) {
+      changeFlight(() => flightPlayer.skip(step));
+      return;
+    }
     const maxIndex = level.timeline.rates.length - 1;
     setRate(Math.max(-maxIndex, Math.min(maxIndex, state.rateIndex + step)));
   }
@@ -941,18 +1104,40 @@ export function startApp(
     showError: showJourneyError,
   });
   onClick('#journeys-open', () => void journeyDialog.open());
+  const flightPlayer = createFlightPlayer(() => refreshLive());
+  // the picture changes at once, so the old one fades
+  const changeFlight = (change: () => void): void => {
+    change();
+    const flight = flightPlayer.state;
+    if (flight) showFlight(flight.plan, flight.view);
+  };
+  const flightBar = createFlightBar({
+    togglePause: flightPlayer.togglePause,
+    seek: flightPlayer.seek,
+    skip: (step) => changeFlight(() => flightPlayer.skip(step)),
+    setView: (view) => changeFlight(() => flightPlayer.setView(view)),
+    end: endFlight,
+  });
+  const flightDialog = createFlightDialog({
+    loadFlights,
+    start: (plan, view) => void startFlight(plan, view),
+    showError: () => showToast('Die Flüge konnten nicht geladen werden. Bitte noch einmal versuchen.'),
+  });
+  onClick('#flights-open', () => void flightDialog.open());
   const timeDialog = createTimeDialog({ jumpTo, jumpToToday });
 
   attachKeyboard({
     isBlocked: () =>
-      [timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner].some(({ isOpen }) => isOpen),
+      [timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner, flightDialog].some(({ isOpen }) => isOpen),
     togglePlay,
     openSearch: () => void searchDialog.open(),
     openJourneys: () => void journeyDialog.open(),
+    openFlights: () => void flightDialog.open(),
     toggleFullPicture: () => (fullPicture.isOn ? fullPicture.leave() : fullPicture.enter()),
     zoom,
     showOverview() {
       if (fullPicture.isOn) fullPicture.leave();
+      else if (flightPlayer.state) endFlight();
       else if (state.insideTargetId !== null) leaveViewpoint();
       else if (journeyPlayer.state) journeyPlayer.end();
       else showEverything();
@@ -975,8 +1160,7 @@ export function startApp(
         fullPicture.leave();
         return;
       }
-      const targetId = labels.pick(x, y);
-      if (targetId !== null) showInfo(targetId);
+      tapObject(x, y);
     },
   });
   addEventListener('resize', resize);

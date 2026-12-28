@@ -58,7 +58,7 @@ export function createDock(options: DockOptions): Dock {
     chipsRegionId = regionId;
     scrolledToChip = undefined;
     chips.innerHTML = level.targets
-      .filter((target) => (target.regionId ?? level.homeRegionId) === regionId)
+      .filter((target) => !target.isOnlyInFlight && (target.regionId ?? level.homeRegionId) === regionId)
       .map((target) => `<button data-v="${target.id}"><i style="--c:${target.color}"></i>${target.name}</button>`)
       .join('');
     chips.scrollLeft = 0;

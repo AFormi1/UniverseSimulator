@@ -39,6 +39,7 @@ Befehle mit `npm` und `node` in `src/UniverseSimulator.Core/` ausführen, alle a
 | `node scripts/prepare-cosmos-data.mjs` | dasselbe für die Galaxienkataloge, Rechenweg in `nearby-universe.mjs` |
 | `node scripts/prepare-cosmic-web.mjs` | dasselbe für das kosmische Netz (SDSS, rund 690 000 Galaxien) |
 | `node scripts/prepare-quasars.mjs` | dasselbe für die Quasare. Gemeinsames beider SDSS-Skripte in `sdss.mjs` |
+| `node scripts/prepare-probes.mjs` | Bahnen der Raumsonden von JPL Horizons neu laden |
 
 Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per Doppelklick auf `index.html` geht nicht.
 
@@ -75,11 +76,12 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Jede `timeline` hat ihre eigene Uhr** (mit Tempostufen und Anzeige). `app.ts` merkt sich den Stand beim Wechsel. Milchstraße und `cosmos` teilen sich eine, damit sich beim Zoomen nichts verdreht.
 - **Bereiche sind Zoomstufen**, keine Ebenen: Im logarithmischen Maßstab passt auch das Universum in die Szene. Beim Zoomen wechselt der Bereich von selbst (`followRegion` in `app.ts`), bei 1:1 gibt es nur das Sonnensystem.
 - **Details hängen am Zoom:** `isWorthShowing` zeigt Monde und Namen erst, wenn sie am Bildschirm weit genug auseinander liegen. Alle Monde haben dieselbe Zoomgrenze (`MAX_MOON_VIEW_DISTANCE`), egal was gewählt ist.
-- **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`) oder „Hinfliegen“ ändert `focusId`. Ein begonnener Zoom behält sein Ziel, auch wenn der Zeiger etwas wackelt (`APPROACH_TOLERANCE`). Ist das Ziel groß im Bild, steht sein Name darüber.
+- **Karte und Kamera sind getrennt:** `cardTargetId` ist der Körper in der Infokarte, `focusId` der, dem die Kamera folgt. Ein Klick ändert nur die Karte, erst Hineinzoomen (`zoom` in `app.ts`), ein Doppelklick (`tapObject`) oder „Hinfliegen“ ändert `focusId`. Ein begonnener Zoom behält sein Ziel, auch wenn der Zeiger etwas wackelt (`APPROACH_TOLERANCE`). Ist das Ziel groß im Bild, steht sein Name darüber.
 - **Blick von innen** (`insideTargetId`): Kamera im Mittelpunkt, Körper ausgeblendet, Zoom ändert das Sichtfeld. Nur mit echten Abständen (Maßstab 1 oder 2), weil sonst die Richtungen nicht stimmen. Ohne „Mitdrehen“ stehen die Sterne fest, mit dreht sich der Himmel, höchstens 1 Stunde pro Sekunde.
 - **Mein Himmel** (`lookMode` = `horizon`, nur Erde): Blick vom eigenen Ort mit Boden, Tageslicht und Himmelsrichtungen. Die Richtungen liefert `horizon-frame.ts` über Astronomy Engine. Sterne bleiben absichtlich auch am Tag sichtbar. Der Ort (`engine/place.ts`) wird aus der Zeitzone geschätzt oder vom Nutzer gesetzt und nur im Browser gespeichert.
 - **Orbits hängen am Zoom:** `orbitOpacity` blendet sie nah an einem Körper aus und wenn sie am Bildschirm winzig sind.
 - **Asteroidengürtel hängen am Zoom:** Von weitem sind nur die hellsten Punkte da, näher kommen schwache dazu. Ganz nah und ganz weit weg blendet der Shader `asteroid-belts.vert.glsl` alle aus.
+- **Zonen** (`data/zones.ts`): Asteroidengürtel, Kuipergürtel und Oortsche Wolke sind Ziele rund um die Sonne, die Kamera schaut dabei auf die Sonne (`findCenterState`). Die Oortsche Wolke gibt es nur im Standardmaßstab (`needsDefaultScale`), sie erscheint beim Hinauszoomen.
 - **Oberflächenbilder** (`objects/surface-map.ts`) werden erst beim Heranzoomen geladen, bis dahin gilt das berechnete Muster im Shader.
 - **Zeit läuft im Kreis:** Am Ende des Zeitraums geht es am anderen Ende weiter (`advanceTime`), das alte Bild verblasst darüber.
 - **Hochformat:** `widthShare` in `camera-rig.ts` rückt die Kamera so weit weg, dass Übersichten und größte Zoomstufe in die Breite passen. Namen, die am Rand nicht passen, stehen auf der anderen Seite.
@@ -92,7 +94,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 ### Fließender Zoom
 
-- **Größe der Ansicht in Lichtjahren** ist das gemeinsame Maß (`lightYearsAt`/`radiusAt` je Ebene). `PASSAGES` sagt, ab wann welche Ebene dran ist und was danach in der Mitte steht. Reihenfolge nach außen: Sonnensystem, Milchstraße rund um die Sonne, `cosmos` (Lokale Gruppe bis Beobachtbares Universum).
+- **Größe der Ansicht in Lichtjahren** ist das gemeinsame Maß (`lightYearsAt`/`radiusAt` je Ebene), gemessen an der schmaleren Bildschirmseite. `PASSAGES` sagt, ab wann welche Ebene dran ist und was danach in der Mitte steht. Reihenfolge nach außen: Sonnensystem, Milchstraße rund um die Sonne, `cosmos` (Lokale Gruppe bis Beobachtbares Universum).
 - **Der Himmel springt nicht:** `galacticFrame` rechnet die Blickrichtung um, `CameraRig.takeOver` übernimmt sie samt Schräglage und richtet die Kamera erst beim Weiterzoomen auf. Das alte Bild verblasst darüber (`ui/dissolve.ts`).
 - **Schnelles Zoomen** wird an der Schwelle festgehalten (`findEntrance`, `pendingPassage`), sonst würde die Milchstraße übersprungen.
 - Kein Wechsel beim Blick von innen, während eines Flugs und bei echten Abständen.
@@ -105,6 +107,15 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Zeit:** Jede Station stellt das passende Tempo ein (`rateIndexFor` der Ebene). Ob die Zeit läuft oder steht, bleibt während der Reise wie es war.
 - **Fertige Reisen** stehen in `levels/journeys.ts`, Stationen als `Ebene/Ziel`.
 - **Eigene Reise** (`ui/route-planner.ts`): kennt alles, was die Suche kennt, gespeichert nur für die Sitzung (`sessionStorage`).
+
+### Flüge
+
+- **Raumsonden** gibt es nur während ihres Flugs (`showProbe`, `isOnlyInFlight`), sonst sind sie weder zu sehen noch in Suche und Objektleiste.
+- **Ablauf** (`engine/flight.ts`): Aus den Sekunden seit dem Start folgt die Zeit. An den Stationen läuft sie langsam, dazwischen immer schneller. Vor und Zurück und der Regler sind darum sofort möglich. Während des Flugs ersetzt die Flugleiste das Dock, danach gilt wieder die Zeit von vorher.
+- **Beobachten:** Abstände 1:1, Planeten vergrößert. Kommt die Sonde näher, schrumpft der Planet bis zur echten Größe (`enlargementShare`), sonst flöge sie hindurch. Die Kamera richtet Abstand und Seite nach der Sonde und dem nächsten Planeten (`closeUpPose`), was der Nutzer zoomt und dreht, bleibt dazu erhalten.
+- **Mitfliegen:** Alles 1:1, Sitz hinter der Sonde. „Vorne“ ist immer das, was gerade interessant ist (`lookAtId`, `lookFrame`). Die Antenne zeigt wie in echt zur Erde.
+- **Die Sonde liegt immer vor allem anderen** (`probe.vert.glsl`), weil sie viel zu groß gezeichnet ist.
+- **Bahndaten:** wenige Punkte mit Geschwindigkeit, dazwischen Kurven. `positionAt` in `trajectory.ts` und `interpolate` im Skript immer gemeinsam ändern. Nahe einem Planeten verschiebt das Skript die Bahn mit ihm, sonst wäre der Fehler von Astronomy Engine größer als der Vorbeiflugabstand.
 
 ### Milchstraße
 
@@ -177,6 +188,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Neue Art von Bahn (z. B. Saturnmonde):** neue `source` in `bodies.ts`, Rechnung in `ephemeris.ts`.
 - **Achsdrehung:** `rotation` in `bodies.ts`, Rechnung in `body-rotation.ts`.
 - **Bereich im Menü:** Eintrag in `REGION_LINKS` (`registry.ts`), nach Größe geordnet, das Menü nummeriert ihn von selbst (#1 Erde bis zum Größten). Mit `targetId` führt er zu einem einzelnen Ziel wie der Erde. Einzelne Galaxien fehlen dort absichtlich, sie findet die Suche. Der Bereich selbst steht in `data/regions.ts`, Musik dazu in `data/moods.ts`. Alpha Centauri fehlt dort absichtlich, dorthin führt Hineinzoomen.
+- **Raumsonde mit Flug:** Bahn in `PROBES` in `scripts/prepare-probes.mjs`, Beschreibung und Stationen in `solar-system/data/probes.ts`. Das Modell ist bisher für alle das von Voyager.
 - **Fertige Reise:** Eintrag in `JOURNEY_PLANS` (`levels/journeys.ts`).
 - **Großer Moment:** Zeile in `data/moments.ts`. Leeres Ziel zeigt das ganze System.
 - **Neues sichtbares Ding:** Datei in `objects/`, in `index.ts` der Ebene anlegen und in `updateObjects` nachführen.
@@ -192,11 +204,12 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | Drehen (wechselt in 2D zu 3D) | Rechte Maustaste gedrückt ziehen | Ein Finger (in 2D: verschieben, 3D über Knopf) |
 | Verschieben | Mausrad gedrückt ziehen | Zwei Finger |
 | Infos anzeigen, Ansicht bleibt | Linksklick auf Körper oder Namen | Antippen |
-| Hinfliegen | Planetenliste oder „Hinfliegen“ in der Infokarte | ebenso |
+| Hinfliegen | Doppelklick auf Körper oder Namen, Planetenliste oder „Hinfliegen“ in der Infokarte | Doppelt antippen, sonst ebenso |
 | Von einem Körper aus umsehen | „Von hier aus umsehen“ in der Infokarte, zurück mit „Verlassen“ oder `Esc` | ebenso |
 | Eigener Sternenhimmel | Erde → „Von hier aus umsehen“ → „Mein Himmel“, Koordinaten über „Ort“ | ebenso |
 | Suchen | Lupe oder Taste `S` | Lupe |
 | Reisen | Routen-Knopf oder Taste `R`, eigene Reise über „Eigene Reise planen“ | Routen-Knopf |
+| Mit einer Raumsonde fliegen | Raketen-Knopf oder Taste `M`, im Flug Pfeil links/rechts für die Stationen, zurück mit „Beenden“ oder `Esc` | Raketen-Knopf |
 | Vollbild, nur Bild und Namen | Taste `F` oder Knopf, zurück mit Klick oder `Esc` | Knopf, zurück mit Antippen |
 | Play/Pause | Leertaste | Knopf |
 | Tempo | Pfeil links/rechts, Regler, `−` `+` | Regler, `−` `+` |
@@ -207,6 +220,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 
 - Planeten, Erdmond und Jupitermonde: Astronomy Engine, Zeitraum 1600 bis 2399.
 - Pluto, Ceres, Halley: feste Kepler-Bahnen ohne Störungen.
+- Voyager 1: Bahn von JPL Horizons bis 2099, vor 1981 laut JPL nur grob genau. Eine Lizenz nennt JPL dafür nicht, Andreas hat die Nutzung am 28.12.2026 entschieden. Modell vereinfacht, Titan fehlt.
 - Achsdrehung: bis 1 Tag pro Sekunde bei allen exakt. Darüber wird nur verlangsamt, was sonst flimmert (mehr als 2,5 Umdrehungen pro Sekunde). Monde bleiben immer im Takt ihrer Bahn. Halley dreht sich nicht.
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.
 - Musik entsteht live im Browser (`engine/music.ts`), ohne Dateien und Lizenzen. Sie ist von Anfang an ein, hörbar aber erst nach dem ersten Klick oder Tastendruck, weil Browser das verlangen.
@@ -219,6 +233,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Beobachtbares Universum: Nur rund ein Viertel des Himmels ist nach Quasaren abgesucht, der Rest ist erfunden. Wie viele in welcher Entfernung zu sehen sind, hängt auch davon ab, wonach SDSS gesucht hat.
 - „Mein Himmel“ rechnet vom Erdmittelpunkt aus: Der Mond kann bis etwa 1° abweichen, die Lichtbrechung der Luft fehlt.
 - Supernova-Reste, Pulsare und planetarische Nebel: Ort und Größe gemessen (gerundet), Aussehen illustrativ. Pulsare drehen sich viel langsamer als echt, Länge, Breite und Neigung ihrer Strahlen sind erfunden, ihre Planeten viel zu groß und zu nah gezeichnet. Eta Carinae steht in der Mitte des Carinanebels.
+- Oortsche Wolke: vermutet, noch nie direkt beobachtet. Größe gerundet nach NASA, Aussehen und Dichte erfunden.
 - Asteroiden und die Oberflächen von Sonne, Pluto, Ceres, Halley und den Jupitermonden sind illustrativ.
 
 ## Testen

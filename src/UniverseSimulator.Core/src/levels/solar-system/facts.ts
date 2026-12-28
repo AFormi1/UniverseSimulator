@@ -1,9 +1,11 @@
 import { Body, Elongation, SearchRelativeLongitude } from 'astronomy-engine';
+import type { Vector3 } from 'three';
 import type { Fact, TimeShortcut } from '../../engine/level';
 import { formatDate, formatDuration, formatNumber } from '../../ui/format';
 import { findState, type BodyState } from './body-state';
 import { EARTH_ID, SUN_ID, type CelestialBody } from './data/bodies';
 import { AU_KM, heliocentricPosition, LIGHT_SECONDS_PER_AU } from './ephemeris';
+import { positionAt, type TrajectoryPoint } from './trajectory';
 
 const HOUR_MS = 36e5;
 
@@ -15,11 +17,16 @@ const formatDistance = (au: number): string => {
 
 const isPlanetSeenFromEarth = (body: CelestialBody): boolean => body.orbit.source === 'planet' && body.id !== EARTH_ID;
 
-function speedKmPerSecond(body: CelestialBody, timeMs: number): number {
-  const before = heliocentricPosition(body, timeMs - HOUR_MS);
-  const after = heliocentricPosition(body, timeMs + HOUR_MS);
-  return (after.distanceTo(before) * AU_KM) / 7200;
-}
+const speedBetween = (from: Vector3, to: Vector3, seconds: number): string =>
+  `${formatNumber((to.distanceTo(from) * AU_KM) / seconds, 1)} km/s`;
+
+const speedOfBody = (body: CelestialBody, timeMs: number): string =>
+  speedBetween(heliocentricPosition(body, timeMs - HOUR_MS), heliocentricPosition(body, timeMs + HOUR_MS), 7200);
+
+const describeDistanceToEarth = (distanceAu: number): Fact[] => [
+  { label: 'Abstand zur Erde', value: formatDistance(distanceAu) },
+  { label: 'Licht zur Erde', value: formatDuration(distanceAu * LIGHT_SECONDS_PER_AU) },
+];
 
 function visibilityFromEarth(body: CelestialBody, timeMs: number): string {
   const { elongation, visibility } = Elongation(body.id as Body, new Date(timeMs));
@@ -41,15 +48,22 @@ export function describeBody(states: ReadonlyMap<string, BodyState>, id: string,
     add('Abstand zur Sonne', formatDistance(au.length()));
   }
   if (body.id !== EARTH_ID && body.orbit.source !== 'earth-moon') {
-    const distanceAu = au.distanceTo(earth.au);
-    add('Abstand zur Erde', formatDistance(distanceAu));
-    add('Licht zur Erde', formatDuration(distanceAu * LIGHT_SECONDS_PER_AU));
+    facts.push(...describeDistanceToEarth(au.distanceTo(earth.au)));
   }
-  if (body.periodDays) add('Tempo', `${formatNumber(speedKmPerSecond(body, timeMs), 1)} km/s`);
+  if (body.periodDays) add('Tempo', speedOfBody(body, timeMs));
   if (body.id === EARTH_ID) add('Umlauf', '365,26 Tage');
   if (isPlanetSeenFromEarth(body)) add('Von der Erde', visibilityFromEarth(body, timeMs));
   add('Durchmesser', `${formatNumber(body.radiusKm * 2)} km`);
   return facts;
+}
+
+export function describeProbe(path: readonly TrajectoryPoint[], earthAu: Vector3, timeMs: number): Fact[] {
+  const au = positionAt(path, timeMs);
+  return [
+    { label: 'Abstand zur Sonne', value: formatDistance(au.length()) },
+    ...describeDistanceToEarth(au.distanceTo(earthAu)),
+    { label: 'Tempo um die Sonne', value: speedBetween(au, positionAt(path, timeMs + HOUR_MS), 3600) },
+  ];
 }
 
 // the search is expensive, so its result is kept until the time leaves its range
