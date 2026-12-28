@@ -78,6 +78,8 @@ const GATE_MARGIN = 1.02;
 const MAX_DRIFT_GROWTH = 1.6;
 // 30 pictures per second are enough behind other things and spare the battery, a little less evens out the clock
 const BACKGROUND_FRAME_MS = 30;
+// how much further away the camera is there, because nobody can zoom out and a taskbar may cover the edge
+const BACKGROUND_DISTANCE_GROWTH = 1.25;
 
 export interface App {
   readonly state: AppState;
@@ -165,7 +167,7 @@ export function startApp(
   };
 
   const overviewPose = (regionId: string, ofLevel = level): Pose => ({
-    distance: rig.overviewDistance(findRegion(regionId, ofLevel).radius),
+    distance: rig.overviewDistance(findRegion(regionId, ofLevel).radius) * (isBackground ? BACKGROUND_DISTANCE_GROWTH : 1),
     polarAngle: OVERVIEW_POLAR_ANGLE,
     azimuth: findRegion(regionId, ofLevel).overviewAzimuth ?? OVERVIEW_AZIMUTH,
   });
