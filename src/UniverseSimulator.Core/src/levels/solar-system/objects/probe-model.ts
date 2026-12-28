@@ -1,22 +1,6 @@
-import {
-  Color,
-  CylinderGeometry,
-  DoubleSide,
-  Group,
-  LatheGeometry,
-  LinearSRGBColorSpace,
-  Matrix4,
-  Mesh,
-  Quaternion,
-  SphereGeometry,
-  Vector2,
-  Vector3,
-  type BufferGeometry,
-  type Scene,
-} from 'three';
-import { addObject, createMaterial } from '../../../engine/materials';
-import fragmentShader from '../shaders/probe.frag.glsl?raw';
+import { CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, Vector2, Vector3, type Scene } from 'three';
 import vertexShader from '../shaders/probe.vert.glsl?raw';
+import { createCraftParts } from './craft-parts';
 
 // all sizes in metres, simplified from the real probe
 export const DISH_RADIUS = 1.83;
@@ -39,34 +23,11 @@ export interface ProbeModel {
 
 // A probe of the Voyager type. The z axis points along the dish. Nothing long points up (y), where the seat on board is.
 export function createProbeModel(scene: Scene): ProbeModel {
-  const model = addObject(scene, new Group());
-  const sun = { value: new Vector3(0, 1, 0) };
-
-  const createSurface = (color: string, shine: number) =>
-    createMaterial(
-      vertexShader,
-      fragmentShader,
-      { sun, col: { value: new Color().setStyle(color, LinearSRGBColorSpace) }, shine: { value: shine } },
-      { side: DoubleSide },
-    );
+  const { model, sunDirection, createSurface, addPart, addRod } = createCraftParts(scene, vertexShader);
   const white = createSurface('#e8e6e0', 0.2);
   const dark = createSurface('#4a4a52', 0.5);
   const metal = createSurface('#a9a49a', 0.6);
   const gold = createSurface('#e0a93a', 1);
-
-  const addPart = (geometry: BufferGeometry, material: typeof white): void => {
-    const part = new Mesh(geometry, material);
-    part.frustumCulled = false;
-    model.add(part);
-  };
-
-  const addRod = (from: Vector3, to: Vector3, radius: number, material: typeof white): void => {
-    const way = to.clone().sub(from);
-    const geometry = new CylinderGeometry(radius, radius, way.length(), 8)
-      .applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.clone().normalize()))
-      .translate(...from.clone().addScaledVector(way, 0.5).toArray());
-    addPart(geometry, material);
-  };
 
   // the dish with the small reflector on its legs
   const profile = Array.from({ length: 17 }, (_, i) => {
@@ -103,7 +64,6 @@ export function createProbeModel(scene: Scene): ProbeModel {
   // the two long aerials
   for (const side of [-1, 1]) addRod(new Vector3(0, -0.7, -0.5), new Vector3(side * 7, -7.7, -1.5), 0.015, metal);
 
-  model.visible = false;
   return {
     update(pose) {
       model.visible = pose !== null;
@@ -111,7 +71,7 @@ export function createProbeModel(scene: Scene): ProbeModel {
       model.position.copy(pose.position);
       model.scale.setScalar(pose.unitsPerMetre);
       model.quaternion.setFromRotationMatrix(new Matrix4().lookAt(pose.earthDirection, new Vector3(), UP));
-      sun.value.copy(pose.sunDirection);
+      sunDirection.copy(pose.sunDirection);
     },
   };
 }

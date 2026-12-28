@@ -27,6 +27,22 @@ export function findState<State extends BodyState>(states: ReadonlyMap<string, S
   return state;
 }
 
+// Enlarged moons keep a fixed distance in radii of their parent. The offset is the true one in AU and gets used up.
+export function placeAroundParent(
+  position: Vector3,
+  offset: Vector3,
+  moonDistance: number,
+  parent: BodyState,
+  scale: DisplayScale,
+): void {
+  const distanceAu = offset.length();
+  offset.y *= 1 - scale.flatness;
+  const enlargedDistance = scale.bodyRadius(parent.body) * moonDistance;
+  const enlargement = scale.enlargement * parent.enlargementShare;
+  const distance = Math.exp(mix(Math.log(distanceAu), Math.log(enlargedDistance), enlargement));
+  position.copy(parent.position).addScaledVector(offset.normalize(), distance);
+}
+
 // parents have to come before their moons
 export function updateBodyPositions(
   states: ReadonlyMap<string, BodyState>,
@@ -45,14 +61,8 @@ export function updateBodyPositions(
     }
     const parent = findState(states, body.parentId);
     const offset = moonPosition(body);
-    const distanceAu = offset.length();
     au.copy(parent.au).add(offset);
-    // enlarged moons keep a fixed distance in parent radii
-    offset.y *= 1 - scale.flatness;
     state.enlargementShare = parent.enlargementShare;
-    const enlargedDistance = scale.bodyRadius(parent.body) * body.moonDistance!;
-    const enlargement = scale.enlargement * state.enlargementShare;
-    const distance = Math.exp(mix(Math.log(distanceAu), Math.log(enlargedDistance), enlargement));
-    position.copy(parent.position).addScaledVector(offset.normalize(), distance);
+    placeAroundParent(position, offset, body.moonDistance!, parent, scale);
   }
 }

@@ -117,6 +117,14 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Die Sonde liegt immer vor allem anderen** (`probe.vert.glsl`), weil sie viel zu groß gezeichnet ist.
 - **Bahndaten:** wenige Punkte mit Geschwindigkeit, dazwischen Kurven. `positionAt` in `trajectory.ts` und `interpolate` im Skript immer gemeinsam ändern. Nahe einem Planeten nimmt das Skript die Bahn relativ zu ihm und setzt sie auf unsere Planetenposition, sonst wäre der Fehler größer als der Vorbeiflugabstand. Horizons verträgt nur eine Anfrage gleichzeitig.
 
+### Satelliten
+
+- **ISS und Hubble** (`data/satellites.ts`) kreisen um die Erde und sind nur zwischen `launchMs` und `endMs` da. Außerhalb führt ein Knopf in der Infokarte zum Start. Namen und Bahnen erscheinen erst, wenn die Erde groß im Bild ist.
+- **Die Kamera dreht sich mit** (`turningViewOf` der Ebene, `turnWith` in `camera-rig.ts`), sonst flöge sie bei jedem Umlauf durch die Erde. Weiter weg und in 2D steht sie wieder fest.
+- **`isInLowOrbit` am Ziel** senkt beim Hinfliegen das Tempo auf 1 Minute pro Sekunde und zeigt „Von hier aus umsehen“ bei 1:1 mit der Erde unten.
+- **Mehr als 1 Umlauf in 4 Sekunden** wird nur verlangsamt gezeigt (`MAX_TURNS_PER_SECOND` in `satellite-scene.ts`).
+- **Modelle** in `satellite-model.ts`, die Bausteine dafür teilen sie sich mit den Raumsonden (`craft-parts.ts`).
+
 ### Milchstraße
 
 - **Eigene Ebene mit echten Abständen:** 1 Einheit = 1000 Lichtjahre, Zentrum im Ursprung, Sonne auf der negativen x-Achse, y zum galaktischen Nordpol. Umrechnungen nur in `coordinates.ts`.
@@ -189,6 +197,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Achsdrehung:** `rotation` in `bodies.ts`, Rechnung in `body-rotation.ts`.
 - **Bereich im Menü:** Eintrag in `REGION_LINKS` (`registry.ts`), nach Größe geordnet, das Menü nummeriert ihn von selbst (#1 Erde bis zum Größten). Mit `targetId` führt er zu einem einzelnen Ziel wie der Erde. Einzelne Galaxien fehlen dort absichtlich, sie findet die Suche. Der Bereich selbst steht in `data/regions.ts`, Musik dazu in `data/moods.ts`. Alpha Centauri fehlt dort absichtlich, dorthin führt Hineinzoomen.
 - **Raumsonde mit Flug:** Bahn in `PROBES` in `scripts/prepare-probes.mjs`, Beschreibung und Stationen in `solar-system/data/probes.ts`. Das Modell ist bisher für alle das von Voyager.
+- **Satellit:** Eintrag in `solar-system/data/satellites.ts`, Bahnwerte aus JPL Horizons, `model` bestimmt das Aussehen.
 - **Fertige Reise:** Eintrag in `JOURNEY_PLANS` (`levels/journeys.ts`).
 - **Großer Moment:** Zeile in `data/moments.ts`. Leeres Ziel zeigt das ganze System.
 - **Neues sichtbares Ding:** Datei in `objects/`, in `index.ts` der Ebene anlegen und in `updateObjects` nachführen.
@@ -221,6 +230,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Planeten, Erdmond und Jupitermonde: Astronomy Engine, Zeitraum 1600 bis 2399.
 - Pluto, Ceres, Halley: feste Kepler-Bahnen ohne Störungen.
 - Voyager 1 und 2: Bahnen von JPL Horizons bis 2099, laut JPL anfangs nur grob genau (Voyager 1 bis 1981, Voyager 2 bis August 1989). Eine Lizenz nennt JPL dafür nicht, Andreas hat die Nutzung am 28.12.2026 entschieden. Modell vereinfacht, Titan und Triton fehlen.
+- ISS und Hubble: Höhe, Neigung und Umlaufzeit gemessen (JPL Horizons, Dezember 2026) und als Kreisbahn gerechnet. Wo sie gerade sind, stimmt nur wenige Tage davor und danach, frühere und spätere Höhen fehlen. Das Ende (ISS um 2031, Hubble um 2033) ist geplant bzw. geschätzt. In der Übersicht viel zu groß gezeichnet, bei 1:1 stimmen Größe und Höhe. Modelle vereinfacht, der Erdschatten auf ihnen fehlt. In „Mein Himmel“ fehlen sie absichtlich.
 - Achsdrehung: bis 1 Tag pro Sekunde bei allen exakt. Darüber wird nur verlangsamt, was sonst flimmert (mehr als 2,5 Umdrehungen pro Sekunde). Monde bleiben immer im Takt ihrer Bahn. Halley dreht sich nicht.
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.
 - Musik entsteht live im Browser (`engine/music.ts`), ohne Dateien und Lizenzen. Sie ist von Anfang an ein, hörbar aber erst nach dem ersten Klick oder Tastendruck, weil Browser das verlangen.

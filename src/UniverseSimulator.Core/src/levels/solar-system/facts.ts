@@ -1,13 +1,16 @@
 import { Body, Elongation, SearchRelativeLongitude } from 'astronomy-engine';
 import type { Vector3 } from 'three';
 import type { Fact, TimeShortcut } from '../../engine/level';
+import { DAY_MS } from '../../engine/math';
 import { formatDate, formatDuration, formatNumber } from '../../ui/format';
 import { findState, type BodyState } from './body-state';
 import { EARTH_ID, SUN_ID, type CelestialBody } from './data/bodies';
+import { isInOrbit, type Satellite } from './data/satellites';
 import { AU_KM, heliocentricPosition, LIGHT_SECONDS_PER_AU } from './ephemeris';
 import { positionAt, type TrajectoryPoint } from './trajectory';
 
 const HOUR_MS = 36e5;
+const EARTH_RADIUS_KM = 6371;
 
 const formatDistance = (au: number): string => {
   if (au < 0.02) return `${formatNumber(au * AU_KM)} km`;
@@ -65,6 +68,29 @@ export function describeProbe(path: readonly TrajectoryPoint[], earthAu: Vector3
     { label: 'Tempo um die Sonne', value: speedBetween(au, positionAt(path, timeMs + HOUR_MS), 3600) },
   ];
 }
+
+export function describeSatellite(satellite: Satellite, timeMs: number): Fact[] {
+  const { orbit, sizeText, launchMs, endMs } = satellite;
+  const launch = { label: 'Start', value: formatDate(launchMs) };
+  if (!isInOrbit(satellite, timeMs)) {
+    return [{ label: 'Zu dieser Zeit', value: timeMs < launchMs ? 'noch nicht im All' : 'nicht mehr im All' }, launch];
+  }
+  const periodSeconds = (orbit.periodDays * DAY_MS) / 1e3;
+  return [
+    { label: 'Höhe', value: `rund ${formatNumber(Math.round((orbit.radiusKm - EARTH_RADIUS_KM) / 10) * 10)} km` },
+    { label: 'Tempo', value: `${formatNumber((2 * Math.PI * orbit.radiusKm) / periodSeconds, 1)} km/s` },
+    { label: 'Einmal um die Erde', value: `${formatNumber(periodSeconds / 60)} min` },
+    { label: 'Größe', value: sizeText },
+    launch,
+    { label: 'Ende (erwartet)', value: `um ${new Date(endMs).getUTCFullYear()}` },
+  ];
+}
+
+// leads to a time at which a satellite can be seen
+export const launchShortcut = (satellite: Satellite, timeMs: number): TimeShortcut | null =>
+  isInOrbit(satellite, timeMs)
+    ? null
+    : { label: `Zum Start am ${formatDate(satellite.launchMs)}`, timeMs: satellite.launchMs };
 
 // the search is expensive, so its result is kept until the time leaves its range
 export function createClosestApproachFinder(

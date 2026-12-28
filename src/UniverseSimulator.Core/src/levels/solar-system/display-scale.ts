@@ -16,7 +16,9 @@ vec3 pl(vec3 v) {
 }
 `;
 
-const trueRadiusLog = ({ radiusKm }: CelestialBody): number => Math.log(radiusKm / AU_KM);
+type SizedBody = Pick<CelestialBody, 'radiusKm' | 'overviewSize'>;
+
+const trueRadiusLog = ({ radiusKm }: SizedBody): number => Math.log(radiusKm / AU_KM);
 
 export class DisplayScale {
   // the property names of the uniforms are their names in SCALE_GLSL
@@ -60,17 +62,17 @@ export class DisplayScale {
   }
 
   // a share of 0 gives the true size, whatever the scale is
-  bodyRadius(body: CelestialBody, enlargementShare = 1): number {
+  bodyRadius(body: SizedBody, enlargementShare = 1): number {
     return Math.exp(mix(trueRadiusLog(body), this.enlargedRadiusLog(body), this.enlargement * enlargementShare));
   }
 
   // the share at which an enlarged body is no larger than the given radius, if it is not larger in reality
-  enlargementShareWithin(body: CelestialBody, maxRadius: number): number {
+  enlargementShareWithin(body: SizedBody, maxRadius: number): number {
     const trueRadius = trueRadiusLog(body);
     return MathUtils.clamp((Math.log(maxRadius) - trueRadius) / (this.enlargedRadiusLog(body) - trueRadius), 0, 1);
   }
 
-  private enlargedRadiusLog({ overviewSize }: CelestialBody): number {
+  private enlargedRadiusLog({ overviewSize }: SizedBody): number {
     return mix(Math.log(overviewSize * 0.06), Math.log(overviewSize), this.logAmount);
   }
 }

@@ -125,6 +125,12 @@ export const CREDITS: readonly Credit[] = [
       'Auswahl von Punkten, nahe den Planeten an unsere Planetenpositionen angepasst. Laut JPL anfangs nur grob genau (Voyager 1 bis 1981, Voyager 2 bis 1989). Das Aussehen der Sonden ist von uns.',
   },
   {
+    usedFor: 'Bahnen von ISS und Hubble',
+    source: { text: 'NASA/JPL Horizons, Solar System Dynamics Group', url: 'https://ssd.jpl.nasa.gov/horizons/' },
+    remark:
+      'Mittelwerte aus den Positionen vom 18. bis 28. Dezember 2026. Größen und weitere Zahlen: NASA (nasa.gov, science.nasa.gov). Texte und Aussehen sind von uns.',
+  },
+  {
     usedFor: '3D-Darstellung',
     source: { text: 'three.js', url: 'https://threejs.org' },
     license: licenseText('three.txt', 'MIT-Lizenz'),

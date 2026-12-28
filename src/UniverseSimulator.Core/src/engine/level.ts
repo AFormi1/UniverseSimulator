@@ -9,12 +9,16 @@ export interface FocusTarget {
   readonly type: string;
   readonly color: string;
   readonly description: string;
+  // small print, see Region
+  readonly note?: string;
   // the smallest region it is shown in, however close the camera is; without it only the distance counts
   readonly regionId?: string;
   // it surrounds the middle of its level, so there is no single place to look around from
   readonly isAroundCenter?: boolean;
   // true distances would put it far out of reach
   readonly needsDefaultScale?: boolean;
+  // a satellite so fast and so close to its planet that the view has to turn with it
+  readonly isInLowOrbit?: boolean;
   // a space probe, which is not there otherwise
   readonly isOnlyInFlight?: boolean;
 }
@@ -185,6 +189,9 @@ export interface Level {
   radiusOf(targetId: string): number;
   // null when the rotation is not known
   rotationOf(targetId: string): Quaternion | null;
+  // What the camera turns with while it circles a target this closely, null for the fixed stars: x points to the right,
+  // y away from the planet and -z along the flight. Only in levels with satellites.
+  turningViewOf?(targetId: string, cameraDistance: number): Quaternion | null;
   // turns directions at the place, with x to the east and y up, into the scene; null where there is no such view
   horizonOf(targetId: string, place: Place, timeMs: number): Quaternion | null;
   closeUpPose(targetId: string, view: { azimuth: number; isNarrow: boolean; widthShare: number }): Pose;

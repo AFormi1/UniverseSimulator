@@ -45,6 +45,10 @@ const VIEWPOINT_SCALE_MODE = 1;
 // from the ground the bodies have their true size too
 const HORIZON_SCALE_MODE = 2;
 const HORIZON_VIEW_HEIGHT = 0.4;
+// from a satellite: forward along its flight and down to the horizon
+const ORBIT_LOOK_DIRECTION = new Vector3(0, -0.4, -1).normalize();
+// at true size the ground is so close to a satellite that this has to be drawn, in scene units
+const ORBIT_NEAR = 1e-6;
 // next to a space probe the enlarged planets help to find the way, on board everything has its true size
 const FLIGHT_SCALE_MODES: Record<FlightView, number> = { outside: 1, onboard: 2 };
 // 1 hour per second, a faster turning sky is hard to watch
@@ -179,7 +183,7 @@ export function startApp(
 
   const canLookAroundFrom = (id: string): boolean => state.insideTargetId !== id && !findTarget(id).isAroundCenter;
 
-  const focusAnchor = () => level.anchorOf(state.focusId, rig.distance);
+  const focusAnchor = () => level.anchorOf(state.focusId, rig.isInside ? 0 : rig.distance);
 
   const targetPose = (id: string, ofLevel = level): Pose =>
     ofLevel.closeUpPose(id, { azimuth: rig.azimuth, isNarrow: width < NARROW_WIDTH, widthShare: rig.widthShare });
@@ -239,9 +243,9 @@ export function startApp(
   const poseInDimension = (pose: Pose): Pose =>
     state.dimension === 2 ? { distance: pose.distance, polarAngle: FLAT_POLAR_ANGLE, azimuth: 0 } : pose;
 
-  function flyTo(pose: Pose, onLanded?: () => void): void {
+  function flyTo(pose: Pose, onLanded?: () => void, detour = 0): void {
     approach = null;
-    rig.flyTo(poseInDimension(pose), onLanded);
+    rig.flyTo(poseInDimension(pose), onLanded, detour);
   }
 
   // resolves on landing
@@ -278,15 +282,25 @@ export function startApp(
 
   function enterViewpoint(targetId: string): void {
     outsideView = { scaleMode: state.scaleMode, dimension: state.dimension };
-    showInstantly({ scaleMode: state.scaleMode || VIEWPOINT_SCALE_MODE, dimension: 3 });
+    const { isInLowOrbit } = findTarget(targetId);
+    const scaleMode = isInLowOrbit ? HORIZON_SCALE_MODE : state.scaleMode || VIEWPOINT_SCALE_MODE;
+    showInstantly({ scaleMode, dimension: 3 });
     state.insideTargetId = targetId;
     state.card = null;
-    rig.enterInside(directionToHome(targetId));
+    const lookDirection = initialLookDirection(targetId);
+    rig.enterInside(lookDirection, isInLowOrbit ? ORBIT_NEAR : undefined);
+    if (isInLowOrbit) {
+      state.lookMode = 'body';
+      rig.setLookFrame(lookFrame());
+      rig.setLookDirection(lookDirection);
+    }
     rig.follow(focusAnchor(), 0);
     refresh();
   }
 
-  function directionToHome(targetId: string): Vector3 {
+  // relative to what the view turns with
+  function initialLookDirection(targetId: string): Vector3 {
+    if (findTarget(targetId).isInLowOrbit) return ORBIT_LOOK_DIRECTION;
     const direction = level.anchorOf(level.homeTargetId, 0).clone().sub(level.anchorOf(targetId, 0));
     return direction.lengthSq() ? direction.normalize() : new Vector3(1, 0, 0);
   }
@@ -397,8 +411,9 @@ export function startApp(
     state.card = null;
     level.updatePositions(state.timeMs);
     state.regionId = regionIdOf(targetId);
+    limitRateFor(targetId);
     // comes in from the far side, so that the view already points to the middle of the level
-    const { x, y, z } = directionToHome(targetId);
+    const { x, y, z } = initialLookDirection(targetId);
     const pose = { distance: level.radiusOf(targetId) * 1.05, polarAngle: Math.acos(-y), azimuth: Math.atan2(-x, -z) };
     flyTo(pose, () => enterViewpoint(targetId));
     refresh();
@@ -406,6 +421,13 @@ export function startApp(
 
   function leaveViewpoint(): void {
     if (state.insideTargetId !== null) goTo(state.insideTargetId, { card: true });
+  }
+
+  // seen from above in 2D nothing gets in the way of the camera
+  function turningView(): { id: string; rotation: Quaternion } | null {
+    if (rig.isInside || state.dimension === 2) return null;
+    const rotation = level.turningViewOf?.(state.focusId, rig.distance);
+    return rotation ? { id: state.focusId, rotation } : null;
   }
 
   function lookFrame(): Quaternion | null {
@@ -427,11 +449,19 @@ export function startApp(
     if (state.lookMode === 'horizon') {
       rig.setLookDirection(new Vector3(0, HORIZON_VIEW_HEIGHT, state.place.latitudeDeg < 0 ? -1 : 1).normalize());
     }
-    if (state.lookMode !== 'stars' && Math.abs(state.rateIndex) > MAX_COROTATION_RATE_INDEX) {
-      state.rateIndex = Math.sign(state.rateIndex) * MAX_COROTATION_RATE_INDEX;
-      showToast('Tempo auf 1 Stunde pro Sekunde gesenkt');
-    }
+    if (state.lookMode !== 'stars') limitRate(MAX_COROTATION_RATE_INDEX);
     refresh();
+  }
+
+  function limitRate(maxIndex: number): void {
+    if (Math.abs(state.rateIndex) <= maxIndex) return;
+    state.rateIndex = Math.sign(state.rateIndex) * maxIndex;
+    showToast(`Tempo auf ${level.timeline.rates[maxIndex].label} pro Sekunde gesenkt`);
+  }
+
+  // a satellite would race around its planet, and the view with it
+  function limitRateFor(targetId: string): void {
+    if (findTarget(targetId).isInLowOrbit) limitRate(level.rateIndexFor(targetId));
   }
 
   function flyToRegion(regionId: string): void {
@@ -749,13 +779,18 @@ export function startApp(
     if (findTarget(targetId).needsDefaultScale && state.scaleMode !== DEFAULT_SCALE_MODE) {
       showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension: state.dimension });
     }
+    const previousFocus = findTarget(state.focusId);
     state.focusId = targetId;
     state.isTargetFocused = true;
     state.card = 'target';
     state.cardTargetId = targetId;
     level.updatePositions(state.timeMs);
     state.regionId = regionIdOf(targetId);
-    flyTo(targetPose(targetId));
+    limitRateFor(targetId);
+    // the straight way from one satellite to another may lead through their planet
+    const isBetweenSatellites = previousFocus.isInLowOrbit && findTarget(targetId).isInLowOrbit;
+    const detour = isBetweenSatellites ? level.anchorOf(previousFocus.id, 0).distanceTo(level.anchorOf(targetId, 0)) : 0;
+    flyTo(targetPose(targetId), undefined, detour);
     refresh();
   }
 
@@ -797,6 +832,7 @@ export function startApp(
       state.focusId = targetId;
       state.isTargetFocused = true;
       rig.retarget(focusAnchor());
+      limitRateFor(targetId);
       refresh();
     }
     rig.zoomToTarget(factor);
@@ -918,6 +954,7 @@ export function startApp(
     const probeLookFrame = flight && rig.isInside ? flightLookFrame() : null;
     const frameOfView = probeLookFrame ?? lookFrame();
     if (frameOfView) rig.updateLookFrame(frameOfView);
+    rig.turnWith(turningView(), deltaSeconds);
     rig.update(deltaSeconds, minDistance, level.maxDistance);
     dissolve.followZoom(rig.distance);
     followRegion();

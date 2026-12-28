@@ -13,9 +13,10 @@ import { HISTORIC_MOMENTS } from './data/moments';
 import { moodFor } from './data/moods';
 import { PROBES } from './data/probes';
 import { HOME_REGION_ID, REGIONS } from './data/regions';
+import { isInOrbit, SATELLITES } from './data/satellites';
 import { OORT_CLOUD_ID, ZONES } from './data/zones';
 import { DisplayScale } from './display-scale';
-import { createClosestApproachFinder, describeBody, describeProbe } from './facts';
+import { createClosestApproachFinder, describeBody, describeProbe, describeSatellite, launchShortcut } from './facts';
 import { GALACTIC_FRAME } from './galactic-frame';
 import { horizonFrame } from './horizon-frame';
 import { createAsteroidBelts } from './objects/asteroid-belts';
@@ -27,6 +28,7 @@ import { createOortCloud } from './objects/oort-cloud';
 import { createOrbitLine, type OrbitLine } from './objects/orbit-line';
 import { createPlanetRing, type PlanetRing } from './objects/planet-ring';
 import { createProbeScene, type ProbeScene } from './objects/probe-scene';
+import { createSatelliteScene } from './objects/satellite-scene';
 import { createSkyMap } from './objects/sky-map';
 import { createStarField } from './objects/star-field';
 import { createSurfaceMap, type SurfaceMap } from './objects/surface-map';
@@ -46,6 +48,12 @@ const KEEP_SHOWN_FACTOR = 0.85;
 const MOON_CENTERED_DISTANCE = 2;
 const PLANET_CENTERED_DISTANCE = 5;
 const MIN_LABEL_SEPARATION = 0.07;
+// the same as for moons, but satellites only appear around a large Earth
+const MIN_SATELLITE_SEPARATION = 0.08;
+// up to this camera distance, in radii of its orbit, the view turns with a satellite
+const TURNING_VIEW_DISTANCE = 2;
+// above and behind a satellite, relative to its flight, the distance is in its radii
+const SATELLITE_POSE = { radii: 6, polarAngle: 1.15, azimuth: 0.6 };
 const NEIGHBOUR_SHRINK = 0.3;
 // camera distances, in orbit radii of the focused body, between which all orbits appear
 const ORBITS_HIDDEN_DISTANCE = 0.4;
@@ -145,13 +153,15 @@ export function createSolarSystem(): Level {
 
   const zones = new Map(ZONES.map((zone) => [zone.id, { zone, ...createZoneLabel(zone, scale) }]));
 
+  const satellites = new Map(SATELLITES.map((satellite) => [satellite.id, createSatelliteScene(scene, scale, satellite)]));
+
   // drawn last, in front of everything else
   const probes = new Map(PROBES.map((probe) => [probe.id, createProbeScene(scene, scale, probe)]));
   let shownProbe: ProbeScene | null = null;
 
-  // the Sun is in the middle of a zone and of the way of a probe
+  // the Sun is in the middle of a zone and of the way of a probe, a satellite has its planet there
   const findCenterState = (id: string): SceneBody =>
-    findState(states, zones.has(id) || probes.has(id) ? SUN_ID : id);
+    findState(states, zones.has(id) || probes.has(id) ? SUN_ID : (satellites.get(id)?.satellite.parentId ?? id));
 
   const bodyRadius = (id: string): number => {
     const { body, enlargementShare } = findState(states, id);
@@ -213,6 +223,29 @@ export function createSolarSystem(): Level {
     );
   }
 
+  // what circles a planet shrinks together with it, distances included
+  const shrinkAround = (planet: SceneBody): number => mix(1, planet.shrink, scale.enlargement);
+  const placeNextToMesh = (target: Vector3, position: Vector3, planet: SceneBody): Vector3 =>
+    target.copy(position).sub(planet.position).multiplyScalar(shrinkAround(planet)).add(planet.mesh.position);
+
+  function updateSatellites(frame: LevelFrame): void {
+    const sunPosition = findState(states, SUN_ID).position;
+    for (const { satellite, position, update } of satellites.values()) {
+      const planet = findState(states, satellite.parentId);
+      const planetPosition = planet.mesh.position;
+      const meshPosition = placeNextToMesh(new Vector3(), position, planet);
+      const viewHeight = viewHeightAt(planetPosition.distanceTo(frame.camera.position), frame);
+      const isLargeEnough = meshPosition.distanceTo(planetPosition) > viewHeight * MIN_SATELLITE_SEPARATION;
+      update(frame, {
+        position: meshPosition,
+        planetPosition,
+        sunDirection: sunPosition.clone().sub(position).normalize(),
+        // its place is not exact enough for the sky above a place on the ground
+        isShown: isInOrbit(satellite, frame.timeMs) && isLargeEnough && frame.insideTargetId !== planet.body.id,
+      });
+    }
+  }
+
   function updateBody(state: SceneBody, frame: LevelFrame): void {
     const { body, position, mesh, orbit, ring } = state;
     const focusState = findCenterState(frame.focusId);
@@ -231,9 +264,8 @@ export function createSolarSystem(): Level {
     const easing = prefersReducedMotion ? 1 : Math.min(1, frame.deltaSeconds * 3);
     state.shrink += ((isNeighbour ? NEIGHBOUR_SHRINK : 1) - state.shrink) * easing;
 
-    // moons shrink together with their planet, distances included
-    const shrink = mix(1, (planet ?? state).shrink, scale.enlargement);
-    if (planet) mesh.position.copy(position).sub(planet.position).multiplyScalar(shrink).add(planet.mesh.position);
+    const shrink = shrinkAround(planet ?? state);
+    if (planet) placeNextToMesh(mesh.position, position, planet);
     else mesh.position.copy(position).sub(frame.origin);
     state.isShown = !planet || isMoonShown(state, planet, frame);
     state.detail += (Number(state.isShown) - state.detail) * easing;
@@ -279,7 +311,7 @@ export function createSolarSystem(): Level {
     id: 'solar-system',
     viewLabel: '3D-Ansicht des Sonnensystems',
     scene,
-    targets: [...BODIES, ...ZONES, ...PROBES],
+    targets: [...BODIES, ...SATELLITES, ...ZONES, ...PROBES],
     homeTargetId: SUN_ID,
     regions: REGIONS,
     homeRegionId: HOME_REGION_ID,
@@ -294,11 +326,11 @@ export function createSolarSystem(): Level {
       describe: (timeMs) => ({ title: formatDate(timeMs), detail: formatWeekdayTime(timeMs) }),
       moments: HISTORIC_MOMENTS,
       note:
-        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, die Oortsche Wolke, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ.',
+        'Positionen berechnet mit Astronomy Engine, Jahre 1600 bis 2399. Pluto, Ceres und Halley laufen auf vereinfachten festen Bahnen. Asteroiden, die Oortsche Wolke, das Band der Milchstraße und die Oberflächen von Sonne, Zwergplaneten, Halley und Jupitermonden sind illustrativ. Die Bahnen von ISS und Hubble stammen vom Dezember 2026: Wo sie gerade sind, stimmt nur in den Tagen rundherum.',
       findUpcomingMoments,
     },
     labels: [
-      ...[...states.values(), ...zones.values(), ...probes.values()].map(({ label }) => label),
+      ...[...states.values(), ...satellites.values(), ...zones.values(), ...probes.values()].map(({ label }) => label),
       ...distanceRings.labels,
       ...horizon.labels,
       ...skyMap.labels,
@@ -306,10 +338,11 @@ export function createSolarSystem(): Level {
 
     rateIndexFor(id) {
       if (id === null || zones.has(id) || probes.has(id)) return INITIAL_RATE_INDEX;
-      const { body } = findState(states, id);
+      const { body } = findCenterState(id);
       const { rotation } = body.parentId ? findState(states, body.parentId).body : body;
       if (!rotation || rotation.source === 'locked') return INITIAL_RATE_INDEX;
-      const maxSecondsPerSecond = (MAX_WATCHED_TURNS_PER_SECOND * rotation.periodDays * DAY_MS) / 1e3;
+      const periodDays = satellites.get(id)?.satellite.orbit.periodDays ?? rotation.periodDays;
+      const maxSecondsPerSecond = (MAX_WATCHED_TURNS_PER_SECOND * periodDays * DAY_MS) / 1e3;
       const tooFastIndex = CALENDAR_RATES.findIndex(({ secondsPerSecond }) => secondsPerSecond > maxSecondsPerSecond);
       return Math.min(INITIAL_RATE_INDEX, tooFastIndex - 1);
     },
@@ -320,28 +353,43 @@ export function createSolarSystem(): Level {
     updatePositions(timeMs) {
       shownProbe?.updatePosition(timeMs);
       updateBodyPositions(states, timeMs, scale, enlargementShareOf);
+      for (const { satellite, updatePosition } of satellites.values()) {
+        updatePosition(timeMs, findState(states, satellite.parentId));
+      }
     },
     showProbe: (id) => void (shownProbe = id === null ? null : (probes.get(id) ?? null)),
     anchorOf(id, cameraDistance) {
       const probe = probes.get(id);
       if (probe) return probe.position;
-      const { body, position } = findCenterState(id);
-      if (!body.parentId) return position;
-      // from further away the view would sway with the moon's orbit
-      const planetPosition = findState(states, body.parentId).position;
+      const satellite = satellites.get(id);
+      const { position } = satellite ?? findState(states, zones.has(id) ? SUN_ID : id);
+      const parentId = satellite ? satellite.satellite.parentId : findCenterState(id).body.parentId;
+      if (!parentId) return position;
+      // from further away the view would sway with the orbit
+      const planetPosition = findState(states, parentId).position;
       const relativeDistance = cameraDistance / position.distanceTo(planetPosition);
       const planetShare = MathUtils.smoothstep(relativeDistance, MOON_CENTERED_DISTANCE, PLANET_CENTERED_DISTANCE);
       return position.clone().lerp(planetPosition, planetShare);
     },
     radiusOf(id) {
       if (probes.has(id)) return PROBE_RADIUS;
+      const satellite = satellites.get(id);
+      if (satellite) return satellite.radius();
       const zone = zones.get(id)?.zone;
       return zone ? scale.distance(zone.outerAu) * ZONE_CORE_SHARE : bodyRadius(id);
     },
     rotationOf(id) {
+      const satellite = satellites.get(id);
+      if (satellite) return satellite.rotation;
       if (zones.has(id) || probes.has(id)) return null;
       const { body, rotation } = findState(states, id);
       return body.rotation ? rotation : null;
+    },
+    turningViewOf(id, cameraDistance) {
+      const satellite = satellites.get(id);
+      if (!satellite) return null;
+      const orbitRadius = satellite.position.distanceTo(findCenterState(id).position);
+      return cameraDistance < orbitRadius * TURNING_VIEW_DISTANCE ? satellite.rotation : null;
     },
     horizonOf: (id, place, timeMs) => (id === HORIZON_BODY_ID ? horizonFrame(place, timeMs) : null),
 
@@ -355,6 +403,11 @@ export function createSolarSystem(): Level {
       if (probe) {
         const distance = (nearestPlanetDistance(probe) * PROBE_VIEW_DISTANCE) / widthShare;
         return { distance, polarAngle: OVERVIEW_POLAR_ANGLE, azimuth: litSideAzimuth(probe.position) };
+      }
+      const satellite = satellites.get(id);
+      if (satellite) {
+        const { radii, ...angles } = SATELLITE_POSE;
+        return { distance: (satellite.radius() * radii) / widthShare, ...angles };
       }
       const { body, position } = findState(states, id);
       const radius = bodyRadius(id);
@@ -395,6 +448,7 @@ export function createSolarSystem(): Level {
         updateBody(state, frame);
         if (up && state.mesh.position.dot(up) < 0) state.label.isVisible = false;
       }
+      updateSatellites(frame);
       horizon.update(frame.horizon, findState(states, SUN_ID).mesh.position.clone().normalize());
       skyMap.update(frame.isSkyMapShown && frame.insideTargetId !== null, up);
 
@@ -410,12 +464,17 @@ export function createSolarSystem(): Level {
       for (const probe of probes.values()) probe.update(frame, probe === shownProbe ? surroundings : null);
     },
 
-    moodOf: (id) => moodFor(id === null || zones.has(id) || probes.has(id) ? null : findState(states, id).body),
+    moodOf: (id) => moodFor(id === null || zones.has(id) || probes.has(id) ? null : findCenterState(id).body),
     factsOf(id, timeMs) {
       const probe = probes.get(id);
       if (probe) return describeProbe(probe.probe.path, findState(states, EARTH_ID).au, timeMs);
+      const satellite = satellites.get(id)?.satellite;
+      if (satellite) return describeSatellite(satellite, timeMs);
       return [...(zones.get(id)?.zone.facts ?? describeBody(states, id, timeMs))];
     },
-    shortcutOf: (id, timeMs) => findClosestApproach(findCenterState(id).body, timeMs),
+    shortcutOf(id, timeMs) {
+      const satellite = satellites.get(id)?.satellite;
+      return satellite ? launchShortcut(satellite, timeMs) : findClosestApproach(findCenterState(id).body, timeMs);
+    },
   };
 }

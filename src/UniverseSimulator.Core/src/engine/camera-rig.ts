@@ -34,6 +34,11 @@ const INSIDE_FIELD_OF_VIEW = 60;
 const MIN_FIELD_OF_VIEW = 0.5;
 const MAX_FIELD_OF_VIEW = 100;
 const INSIDE_NEAR = 1e-4;
+// how fast the camera gets used to turning with another target, per second
+const TURNING_EASE_RATE = 3;
+// a camera that turns with a satellite must not sink into the planet below it
+const MAX_TURNING_POLAR_ANGLE = 1.9;
+const NO_TURN = new Quaternion();
 const MIN_FAR = 9e3;
 // in camera distances
 const FAR_SHARE = 20;
@@ -89,6 +94,13 @@ export class CameraRig {
   private isInsideTarget = false;
   // the look angles are relative to this rotation, null stands for the fixed stars
   private lookFrame: Quaternion | null = null;
+  private insideNear = INSIDE_NEAR;
+  // the camera circles its target relative to this rotation
+  private readonly turningView = new Quaternion();
+  // what it turns with, null for the fixed stars
+  private turningTargetId: string | null = null;
+  // difference to the rotation of that target, fades out
+  private readonly turnLeft = new Quaternion();
   // turn around the line of sight, only left over from another level
   private roll = 0;
   private settling: Settling | null = null;
@@ -137,8 +149,9 @@ export class CameraRig {
     return this.isInsideTarget;
   }
 
-  // looks along the given direction from the target itself
-  enterInside(direction: Vector3): void {
+  // looks along the given direction from the target itself, nothing closer than near is drawn
+  enterInside(direction: Vector3, near = INSIDE_NEAR): void {
+    this.insideNear = near;
     this.isInsideTarget = true;
     this.lookFrame = null;
     this.pan.set(0, 0, 0);
@@ -165,6 +178,24 @@ export class CameraRig {
     this.lookFrame?.copy(frame);
   }
 
+  // Lets the camera turn with a target, null stops that. The picture does not jump when it begins or ends.
+  turnWith(target: { readonly id: string; readonly rotation: Quaternion } | null, deltaSeconds: number): void {
+    const previous = this.turningView.clone();
+    const rotation = target?.rotation ?? NO_TURN;
+    const targetId = target?.id ?? null;
+    if (targetId !== this.turningTargetId) {
+      this.turningTargetId = targetId;
+      this.turnLeft.copy(rotation).invert().premultiply(previous);
+    }
+    const easing = prefersReducedMotion ? 1 : 1 - Math.exp(-TURNING_EASE_RATE * deltaSeconds);
+    this.turnLeft.slerp(NO_TURN, easing);
+    this.turningView.copy(this.turnLeft).multiply(rotation);
+    this.pan.applyQuaternion(previous.invert().premultiply(this.turningView));
+    if (target && this.polarAngle > MAX_TURNING_POLAR_ANGLE) {
+      this.polarAngle = mix(this.polarAngle, MAX_TURNING_POLAR_ANGLE, easing);
+    }
+  }
+
   // bottomInset is the screen space covered by the controls
   resize(width: number, height: number, bottomInset: number): void {
     this.width = width;
@@ -181,6 +212,9 @@ export class CameraRig {
   // Continues a view of another level: first with the same orientation, then it turns to the usual view while the user
   // zooms on to the settled distance.
   takeOver(orientation: Quaternion, viewRadius: number, settledDistance: number): void {
+    this.turningTargetId = null;
+    this.turnLeft.identity();
+    this.turningView.identity();
     this.viewRadius = viewRadius;
     this.setLookDirection(new Vector3(0, 0, -1).applyQuaternion(orientation));
     this.roll = 0;
@@ -196,8 +230,8 @@ export class CameraRig {
     };
   }
 
-  // onLanded is only called when the flight is not interrupted
-  flyTo(pose: Pose, onLanded?: () => void): void {
+  // onLanded is only called when the flight is not interrupted, detour is how much further away it leads on the way
+  flyTo(pose: Pose, onLanded?: () => void, detour = 0): void {
     const fromLog = Math.log(this.distance);
     const toLog = Math.log(pose.distance);
     let progress = 0;
@@ -206,7 +240,10 @@ export class CameraRig {
         progress = Math.min(1, progress + deltaSeconds / FLIGHT_SECONDS);
         return smootherstep(progress);
       },
-      at: (share) => ({ moved: share, distance: Math.exp(mix(fromLog, toLog, share)) }),
+      at: (share) => ({
+        moved: share,
+        distance: Math.exp(mix(fromLog, toLog, share)) + detour * Math.sin(Math.PI * share),
+      }),
       driftZoomRate: null,
     };
     this.startFlight(pose, path, onLanded);
@@ -373,7 +410,7 @@ export class CameraRig {
       this.camera.position.set(0, 0, 0);
       this.camera.lookAt(this.lookDirection());
       if (this.lookFrame) this.camera.quaternion.premultiply(this.lookFrame);
-      this.camera.near = INSIDE_NEAR;
+      this.camera.near = this.insideNear;
     } else {
       this.settle(deltaSeconds);
       this.circleTarget();
@@ -393,7 +430,8 @@ export class CameraRig {
     // from inside the sky follows the pointer, which is the opposite turn
     const radiansPerPixel = this.isInsideTarget ? (-this.camera.fov * DEG_TO_RAD) / this.height : 0.006;
     this.azimuth -= dx * radiansPerPixel;
-    this.polarAngle = Math.min(MAX_POLAR_ANGLE, Math.max(MIN_POLAR_ANGLE, this.polarAngle - dy * radiansPerPixel));
+    const maxPolarAngle = this.turningTargetId === null ? MAX_POLAR_ANGLE : MAX_TURNING_POLAR_ANGLE;
+    this.polarAngle = Math.min(maxPolarAngle, Math.max(MIN_POLAR_ANGLE, this.polarAngle - dy * radiansPerPixel));
   }
 
   panBy(dx: number, dy: number): void {
@@ -420,6 +458,8 @@ export class CameraRig {
     this.camera.position.setFromSphericalCoords(this.distance, this.polarAngle, this.azimuth);
     this.camera.lookAt(0, 0, 0);
     this.camera.rotateZ(this.roll);
+    this.camera.position.applyQuaternion(this.turningView);
+    this.camera.quaternion.premultiply(this.turningView);
   }
 
   // only adds to the angles, so the user can rotate at the same time

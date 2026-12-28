@@ -2,10 +2,10 @@ import {
   Color,
   LinearSRGBColorSpace,
   Mesh,
+  SphereGeometry,
   Vector3,
   type Scene,
   type ShaderMaterial,
-  type SphereGeometry,
 } from 'three';
 import { addObject, createMaterial } from '../../../engine/materials';
 import noise from '../../../engine/shaders/noise.glsl?raw';
@@ -23,6 +23,8 @@ const SHADER_KIND: Record<Surface, number> = { rock: 0, bands: 1, gas: 2, earth:
 export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (body: CelestialBody) => BodyMesh {
   const dayTexture = loadTexture(dayTextureUrl);
   const nightTexture = loadTexture(nightTextureUrl);
+  // satellites come so close to the Earth that its horizon would have corners
+  const fineSphere = new SphereGeometry(1, 256, 128);
   return (body) => {
     const [a, b, c] = body.palette.map((color) => new Color().setStyle(color, LinearSRGBColorSpace));
     const material = createMaterial(vertexShader, noise + fragmentShader, {
@@ -43,6 +45,6 @@ export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (bo
       map: { value: null },
       mapAmount: { value: 0 },
     });
-    return addObject(scene, new Mesh(sphere, material));
+    return addObject(scene, new Mesh(body.surface === 'earth' ? fineSphere : sphere, material));
   };
 }
