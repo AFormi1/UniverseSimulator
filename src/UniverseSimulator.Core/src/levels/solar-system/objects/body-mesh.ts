@@ -9,8 +9,7 @@ import {
 } from 'three';
 import { addObject, createMaterial } from '../../../engine/materials';
 import noise from '../../../engine/shaders/noise.glsl?raw';
-import { EARTH_ID, type CelestialBody, type Surface } from '../data/bodies';
-import { SITES } from '../data/sites';
+import type { CelestialBody, Surface } from '../data/bodies';
 import fragmentShader from '../shaders/body.frag.glsl?raw';
 import vertexShader from '../shaders/surface.vert.glsl?raw';
 import dayTextureUrl from '../textures/earth-day.jpg';
@@ -19,15 +18,22 @@ import { loadTexture } from './surface-map';
 
 export type BodyMesh = Mesh<SphereGeometry, ShaderMaterial>;
 
-const FINE_BODY_IDS: ReadonlySet<string> = new Set([EARTH_ID, ...SITES.map(({ parentId }) => parentId)]);
+// distance to the middle of a body, in its radii, from which on its horizon would have corners
+const FINE_DISTANCE = 4;
+let fineSphere: SphereGeometry | undefined;
+
+// only the few bodies that are looked at from close by need the many triangles
+export function refineWhenClose(mesh: BodyMesh, cameraDistance: number): void {
+  if (mesh.geometry === fineSphere || cameraDistance > mesh.scale.x * FINE_DISTANCE) return;
+  fineSphere ??= new SphereGeometry(1, 256, 128);
+  mesh.geometry = fineSphere;
+}
 
 const SHADER_KIND: Record<Surface, number> = { rock: 0, bands: 1, gas: 2, earth: 3, star: 4 };
 
 export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (body: CelestialBody) => BodyMesh {
   const dayTexture = loadTexture(dayTextureUrl);
   const nightTexture = loadTexture(nightTextureUrl);
-  // from as close as satellites and landing sites the horizon would have corners
-  const fineSphere = new SphereGeometry(1, 256, 128);
   return (body) => {
     const [a, b, c] = body.palette.map((color) => new Color().setStyle(color, LinearSRGBColorSpace));
     const material = createMaterial(vertexShader, noise + fragmentShader, {
@@ -50,6 +56,6 @@ export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (bo
       map: { value: null },
       mapAmount: { value: 0 },
     });
-    return addObject(scene, new Mesh(FINE_BODY_IDS.has(body.id) ? fineSphere : sphere, material));
+    return addObject(scene, new Mesh(sphere, material));
   };
 }

@@ -7,7 +7,7 @@ import {
   type Ground,
   type TurningTarget,
 } from './engine/camera-rig';
-import { advanceTime, timeRate } from './engine/clock';
+import { advanceTime, REAL_TIME, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
 import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, SearchEntry, Timeline, Transition } from './engine/level';
 import { createFlightPlayer, type FlightPlan, type FlightView } from './engine/flight';
@@ -19,6 +19,8 @@ import { savePlace } from './engine/place';
 import { attachPointerInput } from './engine/pointer-input';
 import { createRenderer, resizeRenderer } from './engine/renderer';
 import { sharedUniforms } from './engine/shared-uniforms';
+import { findGamepad } from './engine/ship-input';
+import { createShipMode } from './engine/ship-mode';
 import { createClock, createState, type AppState, type Clock, type LookMode } from './engine/state';
 import { createCreditsDialog, type Credit } from './ui/credits-dialog';
 import { createDissolve } from './ui/dissolve';
@@ -33,6 +35,7 @@ import { createJourneyDialog } from './ui/journey-dialog';
 import { attachKeyboard } from './ui/keyboard';
 import { createRoutePlanner } from './ui/route-planner';
 import { createSearchDialog } from './ui/search-dialog';
+import { createShipBar } from './ui/ship-bar';
 import { createTimeDialog } from './ui/time-dialog';
 import { showToast } from './ui/toast';
 import { createTopBar } from './ui/top-bar';
@@ -42,6 +45,9 @@ import { createViewpointBar } from './ui/viewpoint-bar';
 const NARROW_WIDTH = 700;
 const CARD_REFRESH_MS = 120;
 const DEFAULT_SCALE_MODE = 0;
+// steps of CALENDAR_RATES: 1 minute per second at first, 1 day per second at most
+const SHIP_START_RATE_INDEX = 1;
+const SHIP_MAX_RATE_INDEX = 4;
 // directions seen from a planet are only right with true distances
 const VIEWPOINT_SCALE_MODE = 1;
 // from the ground the bodies have their true size too
@@ -104,6 +110,8 @@ interface AppOptions {
   loadSearchEntries(): Promise<readonly SearchEntry[]>;
   loadJourneys(): Promise<readonly Journey[]>;
   loadFlights(): Promise<readonly FlightPlan[]>;
+  // where the ship flies if the current level has no room for it
+  readonly shipLevelId: string;
   readonly passages: readonly Passage[];
   // only the picture from above in 2D with its names, without sound, controls and any input
   readonly isBackground: boolean;
@@ -120,7 +128,7 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export function startApp(
   initialLevel: Level,
-  { regionLinks, outermostRegionId, credits, passages, isBackground, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
+  { regionLinks, outermostRegionId, credits, passages, isBackground, shipLevelId, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
 ): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
@@ -153,8 +161,8 @@ export function startApp(
   let previousTap: (ScreenPoint & { readonly targetId: string; readonly timeMs: number }) | null = null;
   // restored when the camera leaves the inside of a body
   let outsideView: Pick<AppState, 'scaleMode' | 'dimension'> | null = null;
-  // restored after a flight
-  let stateBeforeFlight: (Clock & Pick<AppState, 'dimension'>) | null = null;
+  // restored after a flight, with a probe or in the ship
+  let stateBeforeFlight: (Clock & Pick<AppState, 'dimension' | 'scaleMode'>) | null = null;
   // suited the flight in the previous frame
   let flightPose: Pose | null = null;
 
@@ -208,6 +216,7 @@ export function startApp(
   function refreshLive(): void {
     dock.showTime(state.timeMs);
     flightBar.refresh(flightPlayer.state, level.timeline.describe(state.timeMs).title);
+    refreshShipBar();
     if (state.card === 'target') {
       infoCard.showFacts(
         level.factsOf(state.cardTargetId, state.timeMs),
@@ -216,6 +225,13 @@ export function startApp(
     } else if (state.card === 'region') {
       infoCard.showFacts(findRegion(state.regionId).facts, null);
     }
+  }
+
+  function refreshShipBar(): void {
+    const { view, isSoundOn } = shipMode;
+    const { label, secondsPerSecond } = level.timeline.rates[state.rateIndex] ?? REAL_TIME;
+    const timeText = secondsPerSecond === REAL_TIME.secondsPerSecond ? label : `${label} pro Sekunde`;
+    shipBar.refresh(view && { view, hasGamepad: findGamepad() !== null, isSoundOn, timeText });
   }
 
   function cardSubject(): FocusTarget | Region | null {
@@ -230,7 +246,7 @@ export function startApp(
     infoCard.show(cardSubject());
     const isFocused = state.isTargetFocused && state.focusId === state.cardTargetId;
     infoCard.showActions(
-      state.card === 'target' && !flightPlayer.state
+      state.card === 'target' && !flightPlayer.state && !shipMode.view
         ? { canFly: !isFocused || state.insideTargetId !== null, canLookAround: canLookAroundFrom(state.cardTargetId) }
         : null,
     );
@@ -353,17 +369,21 @@ export function startApp(
 
   const flightLookFrame = (): Quaternion => flightPlayer.lookFrame((id) => level.anchorOf(id, 0));
 
+  // false when a change is already running
+  async function goToLevel(levelId: string): Promise<boolean> {
+    if (levelId === level.id) return true;
+    const change = changeLevel(levelId);
+    levelChange = change.catch(() => {});
+    return change;
+  }
+
   async function startFlight(plan: FlightPlan, view: FlightView): Promise<void> {
     journeyPlayer.end();
     await levelChange;
-    if (plan.levelId !== level.id) {
-      const change = changeLevel(plan.levelId);
-      levelChange = change.catch(() => {});
-      if (!(await change)) return;
-    }
+    if (!(await goToLevel(plan.levelId))) return;
     resetViewpoint();
     const { timeMs, isPlaying, rateIndex, dimension } = state;
-    stateBeforeFlight = { timeMs, isPlaying, rateIndex, dimension };
+    stateBeforeFlight = { timeMs, isPlaying, rateIndex, dimension, scaleMode: DEFAULT_SCALE_MODE };
     level.showProbe?.(plan.targetId);
     flightPlayer.start(plan, view);
     document.body.classList.add('in-flight');
@@ -374,14 +394,56 @@ export function startApp(
     resize();
   }
 
+  // the ship starts where the camera would be after flying to the target
+  async function startShip(): Promise<void> {
+    journeyPlayer.end();
+    await levelChange;
+    if (!level.flightSpace && !(await goToLevel(shipLevelId))) return;
+    const space = level.flightSpace;
+    if (!space || stateBeforeFlight) return;
+    resetViewpoint();
+    const { timeMs, isPlaying, rateIndex, dimension, scaleMode } = state;
+    stateBeforeFlight = { timeMs, isPlaying, rateIndex, dimension, scaleMode };
+    renderer.render(level.scene, rig.camera);
+    dissolve.start(rig.screenCenterY);
+    rig.finishFlight();
+    approach = null;
+    showInstantly({ scaleMode: space.scaleMode, dimension: 3 });
+    const focus = findTarget(state.focusId);
+    const nearId = isTurning(focus) ? focus.parentId : focus.id;
+    const canStartThere = state.isTargetFocused && space.findObstacles().some(({ id }) => id === nearId);
+    const targetId = canStartThere && nearId !== undefined ? nearId : space.startTargetId;
+    const { distance, polarAngle, azimuth } = targetPose(targetId);
+    const offset = new Vector3().setFromSphericalCoords(distance, polarAngle, azimuth);
+    shipMode.start({
+      scene: level.scene,
+      space,
+      position: level.anchorOf(targetId, 0).clone().add(offset),
+      direction: offset.clone().normalize().negate(),
+    });
+    document.body.classList.add('in-flight');
+    Object.assign(state, {
+      isPlaying: true,
+      rateIndex: SHIP_START_RATE_INDEX,
+      focusId: level.homeTargetId,
+      isTargetFocused: false,
+      regionId: level.homeRegionId,
+      card: null,
+    } satisfies Partial<AppState>);
+    refresh();
+    resize();
+  }
+
   // leaves the camera at the overview
   function endFlight(): void {
     if (!stateBeforeFlight) return;
-    const { dimension, ...clock } = stateBeforeFlight;
+    const { dimension, scaleMode, ...clock } = stateBeforeFlight;
     stateBeforeFlight = null;
     renderer.render(level.scene, rig.camera);
     dissolve.start(rig.screenCenterY);
     if (rig.isInside) rig.leaveInside();
+    if (shipMode.view) rig.leaveFreeView();
+    shipMode.end();
     flightPlayer.end();
     level.showProbe?.(null);
     document.body.classList.remove('in-flight');
@@ -393,7 +455,7 @@ export function startApp(
       regionId: level.homeRegionId,
       card: null,
     } satisfies Partial<AppState>);
-    showInstantly({ scaleMode: DEFAULT_SCALE_MODE, dimension });
+    showInstantly({ scaleMode, dimension });
     rig.pan.set(0, 0, 0);
     rig.centerOn(focusAnchor());
     Object.assign(rig, poseInDimension(overviewPose(level.homeRegionId)));
@@ -573,7 +635,7 @@ export function startApp(
 
   // a journey changes the level by itself
   const canTakePassage = (): boolean =>
-    !journeyPlayer.isRunning && !rig.isFlying && !rig.isInside && state.scaleMode === DEFAULT_SCALE_MODE;
+    !journeyPlayer.isRunning && !rig.isFlying && !rig.isInside && !shipMode.view && state.scaleMode === DEFAULT_SCALE_MODE;
 
   const passagesAt = (lightYears: number): Passage[] =>
     passages.filter(
@@ -706,11 +768,7 @@ export function startApp(
   async function openLink(link: RegionLink, options: { card?: boolean } = { card: true }): Promise<void> {
     endFlight();
     journeyPlayer.pause();
-    if (link.levelId !== level.id) {
-      const change = changeLevel(link.levelId);
-      levelChange = change.catch(() => {});
-      if (!(await change)) return;
-    }
+    if (!(await goToLevel(link.levelId))) return;
     if (link.targetId) goTo(link.targetId, options);
     else showRegion(link.id, options);
   }
@@ -781,7 +839,7 @@ export function startApp(
 
   // zooming in or out leads from one region to the next
   function followRegion(): void {
-    if (rig.isFlying || journeyPlayer.isRunning || flightPlayer.state) return;
+    if (rig.isFlying || journeyPlayer.isRunning || flightPlayer.state || shipMode.view) return;
     const regionId = regionIdAt(rig.distance);
     if (regionId === state.regionId) return;
     state.regionId = regionId;
@@ -837,6 +895,7 @@ export function startApp(
 
   // zooming in leads to the object under the pointer or else to the selected one
   function zoom(factor: number, pointer?: ScreenPoint): void {
+    if (shipMode.view) return;
     journeyPlayer.pause();
     if (factor >= 1 || rig.isInside || flightPlayer.state) {
       approach = null;
@@ -957,8 +1016,19 @@ export function startApp(
     refresh();
   }
 
+  function circleFocus(deltaSeconds: number, frameOfView: Quaternion | null): void {
+    const wasFlying = rig.isFlying;
+    const ground = groundBelow();
+    rig.follow(focusAnchor(), deltaSeconds, ground);
+    hasLanded = wasFlying && !rig.isFlying;
+    const minDistance = rig.isFlying ? 1e-12 : level.radiusOf(state.focusId) * 1.5;
+    if (frameOfView) rig.updateLookFrame(frameOfView);
+    rig.turnWith(turningView(), deltaSeconds);
+    rig.update(deltaSeconds, minDistance, level.maxDistance, ground);
+  }
+
   function frame(nowMs: number): void {
-    const deltaSeconds = Math.min(0.1, (nowMs - lastFrameMs) / 1e3);
+    const deltaSeconds = Math.max(0, Math.min(0.1, (nowMs - lastFrameMs) / 1e3));
     lastFrameMs = nowMs;
     if (flightPlayer.state) followFlight(deltaSeconds);
     else if (advanceTime(state, deltaSeconds, level.timeline)) {
@@ -968,17 +1038,14 @@ export function startApp(
     }
     rig.advanceTransition(nowMs);
     level.updatePositions(state.timeMs);
-    const wasFlying = rig.isFlying;
-    const ground = groundBelow();
-    rig.follow(focusAnchor(), deltaSeconds, ground);
-    hasLanded = wasFlying && !rig.isFlying;
-    const minDistance = rig.isFlying ? 1e-12 : level.radiusOf(state.focusId) * 1.5;
     const flight = flightPlayer.state;
     const probeLookFrame = flight && rig.isInside ? flightLookFrame() : null;
     const frameOfView = probeLookFrame ?? lookFrame();
-    if (frameOfView) rig.updateLookFrame(frameOfView);
-    rig.turnWith(turningView(), deltaSeconds);
-    rig.update(deltaSeconds, minDistance, level.maxDistance, ground);
+    const shipView = shipMode.advance(deltaSeconds);
+    if (shipView) {
+      rig.showFreely(shipView, deltaSeconds);
+      shipMode.draw(level.anchorOf(level.homeTargetId, 0));
+    } else circleFocus(deltaSeconds, frameOfView);
     dissolve.followZoom(rig.distance);
     followRegion();
     sharedUniforms.time.value = (nowMs / 1e3) % 1e4;
@@ -998,9 +1065,10 @@ export function startApp(
       isSkyMapShown: state.isSkyMapShown,
       origin: rig.origin,
       camera: rig.camera,
-      cameraDistance: rig.isInside ? 0 : rig.distance,
+      cameraDistance: shipView ? shipMode.gap : rig.isInside ? 0 : rig.distance,
     });
     renderer.render(level.scene, rig.camera);
+    if (shipMode.instruments) shipBar.showInstruments(shipMode.instruments, rig.screenCenterY);
     labels.draw(rig.camera, { width, height, topInset: labelTopInset, focusId: state.focusId });
     if (nowMs - lastCardRefreshMs > CARD_REFRESH_MS) {
       lastCardRefreshMs = nowMs;
@@ -1020,10 +1088,11 @@ export function startApp(
     width = innerWidth;
     height = innerHeight;
     resizeRenderer(renderer, width, height);
-    // one of them is hidden
-    const dockHeight = query('#dock').offsetHeight + query('#flight').offsetHeight;
+    // only one of them is shown
+    const barHeight = ['#dock', '#flight', '#ship'].reduce((sum, id) => sum + query(id).offsetHeight, 0);
     const isNarrow = width < NARROW_WIDTH;
-    document.documentElement.style.setProperty('--dock', `${dockHeight}px`);
+    document.documentElement.style.setProperty('--dock', `${barHeight}px`);
+    const dockHeight = barHeight + query('#console').offsetHeight;
     const cardHeight = isNarrow && state.card ? query('#card').offsetHeight : 0;
     const controlsInset = dockHeight + cardHeight - (isNarrow ? 110 : 50);
     rig.resize(width, height, fullPicture.isOn ? 0 : controlsInset);
@@ -1055,7 +1124,7 @@ export function startApp(
     const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
     if (dialog) dialog.close();
     else if (fullPicture.isOn) fullPicture.leave();
-    else if (flightPlayer.state) endFlight();
+    else if (flightPlayer.state || shipMode.view) endFlight();
     else if (state.insideTargetId !== null) leaveViewpoint();
     else if (journeyPlayer.state) journeyPlayer.end();
     else if (state.card) closeCard();
@@ -1188,9 +1257,30 @@ export function startApp(
     setView: (view) => changeFlight(() => flightPlayer.setView(view)),
     end: endFlight,
   });
+  // how fast the planets, moons and satellites move while the ship flies
+  const changeShipTimeRate = (step: 1 | -1): void =>
+    setRate(Math.max(0, Math.min(SHIP_MAX_RATE_INDEX, state.rateIndex + step)));
+  const shipMode = createShipMode({
+    requestEnd: () => void goBack(),
+    changeTimeRate: changeShipTimeRate,
+    onChange() {
+      refresh();
+      // the console of the cockpit takes room
+      resize();
+    },
+  });
+  const shipBar = createShipBar({
+    toggleView: shipMode.toggleView,
+    toggleSound: shipMode.toggleSound,
+    changeTimeRate: changeShipTimeRate,
+    end: endFlight,
+  });
   const flightDialog = createFlightDialog({
     loadFlights,
     start: (plan, view) => void startFlight(plan, view),
+    // a touch screen alone has no controls for it yet
+    canFlyShip: () => findGamepad() !== null || matchMedia('(any-pointer: fine)').matches,
+    flyShip: () => void startShip(),
     showError: () => showToast('Die Flüge konnten nicht geladen werden. Bitte noch einmal versuchen.'),
   });
   onClick('#flights-open', () => void flightDialog.open());
@@ -1198,6 +1288,8 @@ export function startApp(
 
   if (!isBackground) attachKeyboard({
     isBlocked: () =>
+      // the ship has its own keys
+      shipMode.view !== null ||
       [timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner, flightDialog].some(({ isOpen }) => isOpen),
     togglePlay,
     openSearch: () => void searchDialog.open(),
@@ -1217,11 +1309,12 @@ export function startApp(
   if (!isBackground) attachPointerInput(canvas, {
     startDrag() {
       approach = null;
+      if (shipMode.view) return;
       journeyPlayer.pause();
       rig.cancelFlight(focusAnchor());
     },
-    rotate: (dx, dy) => rig.rotateBy(dx, dy),
-    pan: (dx, dy) => rig.panBy(dx, dy),
+    rotate: (dx, dy) => (shipMode.view ? shipMode.look(dx, dy) : rig.rotateBy(dx, dy)),
+    pan: (dx, dy) => (shipMode.view ? shipMode.look(dx, dy) : rig.panBy(dx, dy)),
     zoom,
     isTouchPanning: () => state.dimension === 2,
     pressTurnButton: () => setDimension(3),

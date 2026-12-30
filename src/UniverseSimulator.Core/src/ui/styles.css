@@ -17,7 +17,7 @@ button:hover{background:rgba(255,255,255,.08)}
 #cv,#labels{transition:opacity .45s}.changing-level :is(#cv,#labels){opacity:0}
 #afterimage{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;mask-composite:intersect}
 #scale[hidden],#now[hidden]{display:none}
-.full-picture :is(#top,#card,#viewpoint,#journey,#dock,#flight){display:none}
+.full-picture :is(#top,#card,#viewpoint,#journey,#dock,#flight,#ship,#nose){display:none}
 .background{pointer-events:none}:root:has(.background){touch-action:none;user-select:none}
 .background>:not(#cv,#afterimage,#labels){display:none!important}
 #top{position:fixed;top:12px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
@@ -144,7 +144,27 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #flight-controls{display:flex;align-items:center;gap:6px}#flight-controls>button{border:1px solid var(--line)}
 #flight-pause{width:84px;padding:0}#flight-view{margin:0 auto;border:1px solid var(--line);border-radius:12px}
 :is(#flight-back,#flight-next){width:44px;padding:0;display:grid;place-items:center}:is(#flight-back,#flight-next) svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#toast{position:fixed;left:50%;top:150px;transform:translateX(-50%);padding:9px 16px;width:max-content;max-width:calc(100% - 32px);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#ship{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;width:min(820px,calc(100% - 24px));padding:8px 8px 8px 16px}
+#ship p{flex-basis:100%;margin:0;font-size:13px;line-height:1.3;color:var(--dim)}
+#ship>:is(.seg,#ship-time,button){flex:none;border:1px solid var(--line);border-radius:12px}:is(#ship,#cockpit,#nose)[hidden]{display:none}
+#ship-readout{flex:1;min-width:210px;line-height:1.2;font-variant-numeric:tabular-nums}#ship-readout b{display:block;font-size:23px;font-weight:600;white-space:nowrap}#ship-readout span{font-size:14px;color:var(--dim);white-space:nowrap}
+#ship-time{display:flex;align-items:center}#ship-time span{width:96px;text-align:center;font-size:14px;line-height:1.15}#ship-time button{width:36px;padding:0;font-size:19px}
+#ship-sound[aria-pressed=false]{color:var(--dim);text-decoration:line-through}
+/* the instruments above show the same */
+#ship.in-cockpit{justify-content:center;padding:6px;background:none;border-color:transparent}#ship.in-cockpit :is(#ship-readout,p){display:none}#ship.in-cockpit>*{background:#15131b}
+/* where the ship flies to */
+#nose{position:fixed;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;border-radius:50%;border:1.5px solid rgba(159,227,255,.55);background:radial-gradient(circle,rgba(159,227,255,.9) 1.3px,transparent 2px)}
+#cockpit{--console:200px;position:fixed;inset:0;pointer-events:none}
+#canopy{position:absolute;inset:0;width:100%;height:100%;fill:#121017}#canopy .edge{fill:none;stroke:#4a4556;stroke-width:3;vector-effect:non-scaling-stroke}
+#canopy .strut{fill:none;stroke:#1b1822;stroke-width:9;vector-effect:non-scaling-stroke}
+#console{position:absolute;left:50%;bottom:var(--dock,70px);transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;gap:22px;width:100%;height:var(--console)}
+#console figure{margin:0;text-align:center}#console canvas{display:block;width:166px;height:166px;border-radius:50%;background:#071018;box-shadow:0 0 0 5px #26222e,0 0 0 6px #4a4556,0 0 26px rgba(80,170,220,.18)}
+#console :is(figcaption,small){font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8d8796}#console figcaption{margin-top:9px}
+#cockpit-screen{width:min(330px,34vw);margin-bottom:20px;padding:10px 14px;text-align:center;color:#c9f0ff;background:linear-gradient(#0a1721,#060d14);border:1.5px solid;border-radius:12px;box-shadow:0 0 0 5px #26222e,0 0 26px rgba(80,170,220,.18);font-variant-numeric:tabular-nums}
+#cockpit-screen b{display:block;font-size:30px;line-height:1.15;font-weight:600;white-space:nowrap}#cockpit-screen span{display:block;height:1.4em;font-size:15px;color:#7fb4c9;white-space:nowrap}
+#thrust{display:flex;align-items:center;gap:8px;margin-top:6px}#thrust-lamps{flex:1;display:flex;gap:3px}#thrust-lamps i{flex:1;height:9px;border-radius:2px;background:#16303c}
+#thrust-lamps i.on{background:#5fd0ff;box-shadow:0 0 7px #5fd0ff}#thrust-lamps i.on:nth-child(n+8){background:#ffb35c;box-shadow:0 0 7px #ffb35c}
+#lamps{display:flex;justify-content:center;gap:10px;margin-top:7px}#lamps small{padding:0 8px;border-radius:4px;background:#131c23}#lamps .on{color:#1a0905;background:#ff8a5c;box-shadow:0 0 12px rgba(255,138,92,.6)}#toast{position:fixed;left:50%;top:150px;transform:translateX(-50%);padding:9px 16px;width:max-content;max-width:calc(100% - 32px);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 @media(max-width:700px){
   #top{top:10px;left:12px;right:12px;gap:6px}
@@ -164,7 +184,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
   #card-details{max-height:45dvh;overflow-y:auto;padding-bottom:4px}#card-toggle[aria-expanded=false]~#card-details{display:none}
   #card p{display:none}#card dl{gap:4px 12px;margin-top:6px}
   #ctl{grid-template-columns:56px 1fr auto;gap:8px 10px}#spd{grid-column:1/-1}
-  .in-flight #music{margin-left:auto}
+  .in-flight #music{margin-left:auto}#ship{justify-content:space-between}#ship-readout{flex-basis:100%}#cockpit{--console:130px}#console{gap:12px}#console canvas{width:84px;height:84px}#cockpit-screen{width:150px;margin-bottom:12px;padding:6px 8px}#cockpit-screen b{font-size:17px}#cockpit-screen span{font-size:12px}#lamps{display:none}
   #flight p{min-height:4.05em}#flight-controls{flex-wrap:wrap}#flight-view{order:1;width:100%}#flight-view button{flex:1}#flight-end{margin-left:auto}
 }
 @media(max-width:400px){

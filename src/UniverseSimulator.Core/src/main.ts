@@ -26,6 +26,7 @@ window.SIM = startApp(await loadLevel(backgroundRegion?.levelId ?? 'solar-system
   loadSearchEntries,
   loadJourneys,
   loadFlights,
+  shipLevelId: 'solar-system',
   passages: PASSAGES,
   isBackground: backgroundRegion !== null,
 });

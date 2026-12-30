@@ -4,6 +4,8 @@ import { onClick, query } from './dom';
 interface FlightDialogOptions {
   loadFlights(): Promise<readonly FlightPlan[]>;
   start(plan: FlightPlan, view: FlightView): void;
+  canFlyShip(): boolean;
+  flyShip(): void;
   showError(): void;
 }
 
@@ -20,25 +22,43 @@ const VIEW_NAMES: readonly (readonly [FlightView, string])[] = [
 export function createFlightDialog(options: FlightDialogOptions): FlightDialog {
   const dialog = query<HTMLDialogElement>('#flights');
 
-  function createEntry(plan: FlightPlan): HTMLElement {
+  function createEntry(
+    title: string,
+    text: string,
+    choices: readonly { readonly label: string; choose(): void }[],
+  ): HTMLElement {
     const entry = document.createElement('section');
     const name = document.createElement('h3');
-    name.textContent = plan.name;
+    name.textContent = title;
     const description = document.createElement('p');
-    description.textContent = plan.description;
+    description.textContent = text;
     const buttons = document.createElement('div');
-    for (const [view, text] of VIEW_NAMES) {
+    for (const { label, choose } of choices) {
       const button = document.createElement('button');
-      button.textContent = text;
+      button.textContent = label;
       button.addEventListener('click', () => {
         dialog.close();
-        options.start(plan, view);
+        choose();
       });
       buttons.append(button);
     }
     entry.append(name, description, buttons);
     return entry;
   }
+
+  const createPlanEntry = (plan: FlightPlan): HTMLElement =>
+    createEntry(
+      plan.name,
+      plan.description,
+      VIEW_NAMES.map(([view, label]) => ({ label, choose: () => options.start(plan, view) })),
+    );
+
+  const createShipEntry = (): HTMLElement =>
+    createEntry(
+      'Selbst fliegen',
+      'Steig in ein Raumschiff und flieg frei durch das Sonnensystem, mit Tastatur oder Controller.',
+      [{ label: 'Losfliegen', choose: options.flyShip }],
+    );
 
   onClick('#flights-close', () => dialog.close());
   onClick('#flights', (event) => {
@@ -51,7 +71,8 @@ export function createFlightDialog(options: FlightDialogOptions): FlightDialog {
     },
     async open() {
       try {
-        query('#flight-list').replaceChildren(...(await options.loadFlights()).map(createEntry));
+        const entries = (await options.loadFlights()).map(createPlanEntry);
+        query('#flight-list').replaceChildren(...(options.canFlyShip() ? [createShipEntry()] : []), ...entries);
       } catch (error) {
         options.showError();
         throw error;

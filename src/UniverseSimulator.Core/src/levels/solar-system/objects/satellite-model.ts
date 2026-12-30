@@ -1,7 +1,7 @@
 import { BoxGeometry, CylinderGeometry, Euler, Group, Quaternion, Vector3, type Scene } from 'three';
 import type { Satellite } from '../data/satellites';
 import vertexShader from '../shaders/surface.vert.glsl?raw';
-import { createCraftParts, type CraftParts } from './craft-parts';
+import { createCraftParts, type CraftParts } from '../../../engine/craft-parts';
 
 export interface SatellitePose {
   // relative to the camera target

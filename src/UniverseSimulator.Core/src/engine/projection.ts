@@ -10,7 +10,9 @@ const MIN_DEPTH_SHARE = 0.067;
 // has to do the same as projectToClip
 export const PROJECTION_GLSL = `
 vec4 project(vec4 viewPosition) {
-  float distance = length(viewPosition.xyz), depth = (distance - viewPosition.z) * .5;
+  float distance = length(viewPosition.xyz);
+  // rounded to 0 straight behind the camera, a triangle there would cover the whole screen
+  float depth = max((distance - viewPosition.z) * .5, .001 * distance);
   vec4 clip = projectionMatrix * vec4(viewPosition.xy, -depth, 1.);
   // beyond the far plane
   if (depth < ${MIN_DEPTH_SHARE} * distance) clip.z = 2. * clip.w;

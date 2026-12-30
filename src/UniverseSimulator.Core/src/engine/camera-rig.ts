@@ -97,6 +97,17 @@ export interface TurningTarget {
   readonly maxPolarAngle: number;
 }
 
+// the view of something that moves on its own, instead of circling a target
+export interface FreeView {
+  // drawn at the origin
+  readonly position: Vector3;
+  // of the camera, relative to that position
+  readonly offset: Vector3;
+  readonly orientation: Quaternion;
+  readonly fieldOfView: number;
+  readonly near: number;
+}
+
 // where the point looked at is, for the middle of the planet, the target and the share of the way
 type Arc = (middle: Vector3, target: Vector3, share: number) => Vector3;
 
@@ -484,6 +495,25 @@ export class CameraRig {
       this.camera.near = this.distance * 0.03;
     }
     this.camera.far = Math.max(MIN_FAR, this.distance * FAR_SHARE);
+    this.updateProjection(deltaSeconds);
+  }
+
+  showFreely({ position, offset, orientation, fieldOfView, near }: FreeView, deltaSeconds: number): void {
+    this.origin.copy(position);
+    this.camera.position.copy(offset);
+    this.camera.quaternion.copy(orientation);
+    this.camera.fov = fieldOfView;
+    this.camera.near = near;
+    this.camera.far = MIN_FAR;
+    this.updateProjection(deltaSeconds);
+  }
+
+  // the camera circles a target again
+  leaveFreeView(): void {
+    this.camera.fov = FIELD_OF_VIEW;
+  }
+
+  private updateProjection(deltaSeconds: number): void {
     this.viewOffset =
       this.viewOffset === null || prefersReducedMotion
         ? this.targetViewOffset

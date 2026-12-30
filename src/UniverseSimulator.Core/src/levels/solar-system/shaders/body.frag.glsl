@@ -1,6 +1,7 @@
 // appended to noise.glsl
 varying vec3 q, n, w;
 varying vec2 u;
+varying float closeness;
 uniform vec3 a, b, c, sun, ls;
 uniform float s, kind, cap, spot, ring, time;
 uniform sampler2D tx, tn, map;
@@ -45,6 +46,12 @@ void main() {
     // fine grain hides the pixels of the photo from close by
     if (kind < .5) photo *= .8 + .4 * fbm(q * 45.);
     col = mix(col, photo, mapAmount);
+  }
+  // from a ship the photo of a gas planet is an empty surface, so it gets clouds
+  if (closeness > 0. && kind > .5 && kind < 2.5) {
+    vec3 stretched = vec3(q.x * 9., q.y * 70., q.z * 9.);
+    float clouds = fbm(stretched + 2.5 * fbm(q * 24.));
+    col *= mix(1., .35 + .85 * clouds, closeness);
   }
   float l = max(smoothstep(-.08, .95, d) * 1.15 + .018, lamp);
   // shadow of the rings on the planet

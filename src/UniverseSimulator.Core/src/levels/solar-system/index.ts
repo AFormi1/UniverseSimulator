@@ -4,6 +4,7 @@ import { CALENDAR_RATES } from '../../engine/clock';
 import type { Level, LevelFrame, LevelLabel } from '../../engine/level';
 import { DAY_MS, DEG_TO_RAD, mix } from '../../engine/math';
 import { prefersReducedMotion } from '../../engine/motion';
+import type { Obstacle } from '../../engine/ship';
 import { formatDate, formatWeekdayTime } from '../../ui/format';
 import { LIGHT_YEAR_AU } from '../shared/units';
 import { updateRotation, type SpinningBody } from './body-rotation';
@@ -26,11 +27,11 @@ import {
   landingShortcut,
   launchShortcut,
 } from './facts';
-import { rotationAt } from './ephemeris';
+import { AU_KM, rotationAt } from './ephemeris';
 import { GALACTIC_FRAME } from './galactic-frame';
 import { horizonFrame } from './horizon-frame';
 import { createAsteroidBelts } from './objects/asteroid-belts';
-import { createBodyMeshFactory, type BodyMesh } from './objects/body-mesh';
+import { createBodyMeshFactory, refineWhenClose, type BodyMesh } from './objects/body-mesh';
 import { createCometTail } from './objects/comet-tail';
 import { createDistanceRings, MAX_LABEL_DISTANCE } from './objects/distance-rings';
 import { createHorizon } from './objects/horizon';
@@ -92,6 +93,13 @@ const MAX_PASSED_RADIUS = 0.2;
 const PROBE_VIEW_DISTANCE = 2.9;
 // in AU, only limits the zoom
 const PROBE_RADIUS = 1e-7;
+
+// how far a ship gets from the Sun, in AU: a little beyond Pluto
+const FLIGHT_RADIUS = 45;
+// otherwise nobody could catch up with them while the time runs faster
+const SATELLITE_GRIP = 4;
+// see createScaleTransition
+const TRUE_SCALE_MODE = 2;
 
 const viewHeightAt = (distance: number, frame: LevelFrame): number =>
   2 * distance * Math.tan((frame.camera.fov / 2) * DEG_TO_RAD);
@@ -356,7 +364,10 @@ export function createSolarSystem(): Level {
 
     mesh.visible = state.detail > 0.01 && !isInside;
     const bodyDistance = mesh.position.distanceTo(frame.camera.position);
-    if (mesh.visible) state.surfaceMap?.(radius / viewHeightAt(bodyDistance, frame), frame.deltaSeconds);
+    if (mesh.visible) {
+      refineWhenClose(mesh, bodyDistance);
+      state.surfaceMap?.(radius / viewHeightAt(bodyDistance, frame), frame.deltaSeconds);
+    }
     const isPlanetNamed = (): boolean =>
       body === focus ||
       body.id === SUN_ID ||
@@ -364,6 +375,20 @@ export function createSolarSystem(): Level {
         isWorthShowing(state, findState(states, SUN_ID), MIN_LABEL_SEPARATION, frame));
     state.label.isVisible = !isInside && (planet ? state.isShown : isPlanetNamed());
     state.label.radius = radius;
+  }
+
+  // moons, satellites and landing sites only while they are shown
+  function findObstacles(): Obstacle[] {
+    const bodies = [...states.values()].filter(({ isShown }) => isShown);
+    const shownCompanions = [...companions].filter(([, { label }]) => label.isVisible);
+    return [
+      ...bodies.map(({ body, position }) => ({
+        id: body.id, name: body.name, color: body.color, position, radius: bodyRadius(body.id),
+      })),
+      ...shownCompanions.map(([id, { label, position, radius }]) => ({
+        id, name: label.text, color: label.color ?? '#fff', position, radius: radius(), grip: SATELLITE_GRIP,
+      })),
+    ];
   }
 
   return {
@@ -394,6 +419,13 @@ export function createSolarSystem(): Level {
       ...horizon.labels,
       ...skyMap.labels,
     ],
+    flightSpace: {
+      startTargetId: EARTH_ID,
+      radius: FLIGHT_RADIUS,
+      scaleMode: TRUE_SCALE_MODE,
+      kmPerUnit: AU_KM,
+      findObstacles,
+    },
 
     rateIndexFor(id) {
       if (id === null || zones.has(id) || probes.has(id)) return INITIAL_RATE_INDEX;

@@ -1,6 +1,7 @@
 import type { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import type { Rate } from './clock';
 import type { Place } from './place';
+import type { FlightSpace } from './ship';
 
 export interface FocusTarget {
   readonly id: string;
@@ -177,6 +178,8 @@ export interface Level {
   readonly scaleModes: readonly string[];
   readonly timeline: Timeline;
   readonly labels: readonly LevelLabel[];
+  // only in levels where a ship can be flown
+  readonly flightSpace?: FlightSpace;
 
   // Index into the rates of the timeline at which a target is good to watch, null stands for a whole region.
   rateIndexFor(targetId: string | null): number;

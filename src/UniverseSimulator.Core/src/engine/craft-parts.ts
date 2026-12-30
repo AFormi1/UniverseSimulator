@@ -11,12 +11,12 @@ import {
   type Scene,
   type ShaderMaterial,
 } from 'three';
-import { addObject, createMaterial } from '../../../engine/materials';
-import fragmentShader from '../shaders/probe.frag.glsl?raw';
+import { addObject, createMaterial } from './materials';
+import fragmentShader from './shaders/craft.frag.glsl?raw';
 
 const UP = new Vector3(0, 1, 0);
 
-// what space probes and satellites are built from, all sizes in metres
+// what space probes, satellites and the ship are built from, all sizes in metres
 export interface CraftParts {
   readonly model: Group;
   readonly sunDirection: Vector3;

@@ -12,7 +12,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SiteModel } from '../data/sites';
 import vertexShader from '../shaders/surface.vert.glsl?raw';
-import { createCraftParts, type CraftParts } from './craft-parts';
+import { createCraftParts, type CraftParts } from '../../../engine/craft-parts';
 
 // size of a model as a share of the radius of the world it stands on, far too large to be seen at all
 export const SITE_SHARE = 0.03;

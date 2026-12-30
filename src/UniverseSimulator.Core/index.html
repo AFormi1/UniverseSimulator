@@ -14,6 +14,15 @@
 <canvas id="cv"></canvas>
 <canvas id="afterimage" aria-hidden="true"></canvas>
 <div id="labels"></div>
+<div id="nose" aria-hidden="true" hidden></div>
+<div id="cockpit" aria-hidden="true" hidden>
+  <svg id="canopy" viewBox="0 0 1000 600" preserveAspectRatio="none"><path d="M0 0H1000V600H0zM90 34Q500 -14 910 34L972 470Q500 400 28 470z" fill-rule="evenodd"/><path class="edge" d="M90 34Q500 -14 910 34L972 470Q500 400 28 470z"/><path class="strut" d="M333 6L300 432M667 6L700 432"/></svg>
+  <div id="console">
+    <figure><canvas id="scanner"></canvas><figcaption>Umgebung</figcaption></figure>
+    <div id="cockpit-screen"><b id="cockpit-speed"></b><span id="cockpit-light"></span><span id="cockpit-height"></span><div id="thrust"><small>Schub</small><div id="thrust-lamps"></div></div><div id="lamps"><small id="turbo-lamp">Turbo</small><small id="reverse-lamp">Rückwärts</small></div></div>
+    <figure><canvas id="attitude"></canvas><figcaption>Lage</figcaption></figure>
+  </div>
+</div>
 <header id="top">
   <h1></h1>
   <div class="seg pan" id="scale" role="group" aria-label="Maßstab"></div>
@@ -60,6 +69,14 @@
     <div class="seg" id="flight-view" role="group" aria-label="Blick"><button data-v="outside">Beobachten</button><button data-v="onboard">Mitfliegen</button></div>
     <button id="flight-end">Beenden</button>
   </div>
+</div>
+<div id="ship" class="pan" role="group" aria-label="Raumschiff" hidden>
+  <div id="ship-readout"><b></b><span></span></div>
+  <div id="ship-time" role="group" aria-label="Tempo der Zeit" title="So schnell bewegen sich Planeten, Monde und Satelliten (Tasten + und −)"><button id="ship-slower" aria-label="Zeit langsamer">−</button><span></span><button id="ship-faster" aria-label="Zeit schneller">+</button></div>
+  <div class="seg" id="ship-view" role="group" aria-label="Ansicht"><button data-v="behind" title="Taste 4">Von hinten</button><button data-v="cockpit" title="Taste 4">Cockpit</button></div>
+  <button id="ship-sound" aria-pressed="true" title="Ton des Antriebs. In echt wäre es im All still.">Ton</button>
+  <button id="ship-end">Beenden</button>
+  <p></p>
 </div>
 <div id="toast" class="pan" role="status"></div>
 <dialog id="place" class="pan">

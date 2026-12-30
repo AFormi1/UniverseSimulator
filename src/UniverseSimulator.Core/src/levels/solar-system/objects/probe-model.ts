@@ -1,6 +1,6 @@
 import { CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, Vector2, Vector3, type Scene } from 'three';
 import vertexShader from '../shaders/probe.vert.glsl?raw';
-import { createCraftParts } from './craft-parts';
+import { createCraftParts } from '../../../engine/craft-parts';
 
 // all sizes in metres, simplified from the real probe
 export const DISH_RADIUS = 1.83;
