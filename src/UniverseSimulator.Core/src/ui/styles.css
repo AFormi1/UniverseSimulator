@@ -17,7 +17,7 @@ button:hover{background:rgba(255,255,255,.08)}
 #cv,#labels{transition:opacity .45s}.changing-level :is(#cv,#labels){opacity:0}
 #afterimage{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;mask-composite:intersect}
 #scale[hidden],#now[hidden]{display:none}
-.full-picture :is(#top,#card,#viewpoint,#journey,#dock,#flight,#ship,#nose){display:none}
+.full-picture :is(#top,#card,#viewpoint,#journey,#dock,#flight,#ship){display:none}
 .background{pointer-events:none}:root:has(.background){touch-action:none;user-select:none}
 .background>:not(#cv,#afterimage,#labels){display:none!important}
 #top{position:fixed;top:12px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
