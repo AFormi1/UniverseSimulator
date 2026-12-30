@@ -1063,13 +1063,22 @@ export function startApp(
       horizon: state.lookMode === 'horizon' ? frameOfView : null,
       probeLookFrame,
       isSkyMapShown: state.isSkyMapShown,
+      isShipFlying: shipView !== null,
+      markedTargetId: shipMode.markedTargetId,
       origin: rig.origin,
       camera: rig.camera,
       cameraDistance: shipView ? shipMode.gap : rig.isInside ? 0 : rig.distance,
     });
     renderer.render(level.scene, rig.camera);
     if (shipMode.instruments) shipBar.showInstruments(shipMode.instruments, rig.screenCenterY);
-    labels.draw(rig.camera, { width, height, topInset: labelTopInset, focusId: state.focusId });
+    labels.draw(rig.camera, {
+      width,
+      height,
+      topInset: labelTopInset,
+      focusId: shipMode.markedTargetId ?? state.focusId,
+      isShipFlying: shipView !== null,
+      markedId: shipMode.markedTargetId,
+    });
     if (nowMs - lastCardRefreshMs > CARD_REFRESH_MS) {
       lastCardRefreshMs = nowMs;
       refreshLive();

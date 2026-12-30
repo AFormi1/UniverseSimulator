@@ -98,6 +98,7 @@ const PROBE_RADIUS = 1e-7;
 const FLIGHT_RADIUS = 45;
 // otherwise nobody could catch up with them while the time runs faster
 const SATELLITE_GRIP = 4;
+const SATELLITE_PURSUIT_RANGE = 25000 / AU_KM;
 // see createScaleTransition
 const TRUE_SCALE_MODE = 2;
 
@@ -264,10 +265,13 @@ export function createSolarSystem(): Level {
       const planetPosition = planet.mesh.position;
       const meshPosition = placeNextToMesh(new Vector3(), position, planet);
       const viewHeight = viewHeightAt(planetPosition.distanceTo(frame.camera.position), frame);
-      const isLargeEnough = meshPosition.distanceTo(planetPosition) > viewHeight * MIN_SATELLITE_SEPARATION;
+      const isLargeEnough =
+        frame.markedTargetId === satellite.id ||
+        meshPosition.distanceTo(planetPosition) > viewHeight * MIN_SATELLITE_SEPARATION;
       update(frame, {
         position: meshPosition,
         planetPosition,
+        planetRadius: planet.mesh.scale.x,
         sunDirection: sunPosition.clone().sub(position).normalize(),
         // its place is not exact enough for the sky above a place on the ground
         isShown: isInOrbit(satellite, frame.timeMs) && isLargeEnough && frame.insideTargetId !== planet.body.id,
@@ -333,7 +337,7 @@ export function createSolarSystem(): Level {
     const shrink = shrinkAround(planet ?? state);
     if (planet) placeNextToMesh(mesh.position, position, planet);
     else mesh.position.copy(position).sub(frame.origin);
-    state.isShown = !planet || isMoonShown(state, planet, frame);
+    state.isShown = !planet || frame.markedTargetId === body.id || isMoonShown(state, planet, frame);
     state.detail += (Number(state.isShown) - state.detail) * easing;
 
     const radius = bodyRadius(body.id) * shrink * state.detail;
@@ -371,6 +375,8 @@ export function createSolarSystem(): Level {
     const isPlanetNamed = (): boolean =>
       body === focus ||
       body.id === SUN_ID ||
+      // in the overview they would only pile up around the Sun
+      frame.isShipFlying ||
       (frame.cameraDistance < MAX_LABEL_DISTANCE &&
         isWorthShowing(state, findState(states, SUN_ID), MIN_LABEL_SEPARATION, frame));
     state.label.isVisible = !isInside && (planet ? state.isShown : isPlanetNamed());
@@ -387,6 +393,7 @@ export function createSolarSystem(): Level {
       })),
       ...shownCompanions.map(([id, { label, position, radius }]) => ({
         id, name: label.text, color: label.color ?? '#fff', position, radius: radius(), grip: SATELLITE_GRIP,
+        pursuitRange: SATELLITE_PURSUIT_RANGE,
       })),
     ];
   }

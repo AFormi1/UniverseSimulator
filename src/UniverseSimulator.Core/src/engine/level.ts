@@ -156,6 +156,9 @@ export interface LevelFrame {
   // see FlightPlayer.lookFrame, null while the camera is not on board of a probe
   readonly probeLookFrame: Quaternion | null;
   readonly isSkyMapShown: boolean;
+  readonly isShipFlying: boolean;
+  // of the ship, has to stay visible
+  readonly markedTargetId: string | null;
   readonly origin: Vector3;
   readonly camera: PerspectiveCamera;
   readonly cameraDistance: number;

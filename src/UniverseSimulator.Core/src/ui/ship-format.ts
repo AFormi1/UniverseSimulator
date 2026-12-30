@@ -1,3 +1,4 @@
+import type { ShipInstruments } from '../engine/ship-mode';
 import { formatNumber } from './format';
 
 const LIGHT_SPEED_KMH = 1079252848.8;
@@ -19,6 +20,9 @@ export function formatLightSpeed(speedKmh: number): string {
   if (share < 0.01) return '';
   return share < 1 ? `${formatNumber(share * 100)} % Lichttempo` : `${formatNumber(share, share < 10 ? 1 : 0)} × Licht`;
 }
+
+export const formatPlace = ({ placeName, isPlaceMarked }: ShipInstruments): string =>
+  isPlaceMarked ? `Ziel ${placeName}` : placeName;
 
 export function formatDistance(distanceKm: number): string {
   if (distanceKm < 1) return `${formatNumber(distanceKm * 1000)} m`;

@@ -154,6 +154,11 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #ship.in-cockpit{justify-content:center;padding:6px;background:none;border-color:transparent}#ship.in-cockpit :is(#ship-readout,p){display:none}#ship.in-cockpit>*{background:#15131b}
 /* where the ship flies to */
 #nose{position:fixed;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;border-radius:50%;border:1.5px solid rgba(159,227,255,.55);background:radial-gradient(circle,rgba(159,227,255,.9) 1.3px,transparent 2px)}
+/* something is in the cross-hairs, a target is marked */
+#nose.aimed{border-color:#ffb35c}#nose.marked{box-shadow:0 0 0 5px rgba(255,179,92,.25)}
+#labels .marked{color:#ffb35c}
+/* the dot stays at its object when the name makes room for another one */
+#labels .moved::before{top:calc(7px - var(--shift))}
 #cockpit{--console:200px;position:fixed;inset:0;pointer-events:none}
 #canopy{position:absolute;inset:0;width:100%;height:100%;fill:#121017}#canopy .edge{fill:none;stroke:#4a4556;stroke-width:3;vector-effect:non-scaling-stroke}
 #canopy .strut{fill:none;stroke:#1b1822;stroke-width:9;vector-effect:non-scaling-stroke}

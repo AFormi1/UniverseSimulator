@@ -51,8 +51,11 @@ export interface ScannerContact {
 
 export interface ShipInstruments {
   readonly speedKmh: number;
-  readonly heightKm: number;
-  readonly nearestName: string;
+  // the marked target, else what the cross-hairs are on or what is nearest, with the distance to its surface
+  readonly placeName: string;
+  readonly placeDistanceKm: number;
+  readonly isPlaceMarked: boolean;
+  readonly isAimed: boolean;
   readonly thrust: number;
   readonly boost: number;
   // "up" of the scene, seen from the seat
@@ -67,6 +70,7 @@ export interface ShipMode {
   readonly view: ShipView | null;
   // from the ship to the nearest surface, in scene units
   readonly gap: number;
+  readonly markedTargetId: string | null;
   readonly instruments: ShipInstruments | null;
   readonly isSoundOn: boolean;
   toggleSound(): void;
@@ -122,11 +126,14 @@ export function createShipMode(actions: {
   const cameraDistance = ({ space }: Flight): number => CAMERA_DISTANCE_KM / space.kmPerUnit;
 
   function readInstruments({ ship, space, lookTurn, lookPitch }: Flight): ShipInstruments {
+    const place = ship.marked ?? ship.aimedAt ?? ship.nearest;
     const toSeat = ship.orientation.clone().invert();
     return {
       speedKmh: ship.speed * space.kmPerUnit * SECONDS_PER_HOUR,
-      heightKm: ship.gap * space.kmPerUnit,
-      nearestName: ship.nearest.name,
+      placeName: place.name,
+      placeDistanceKm: (ship.position.distanceTo(place.position) - place.radius) * space.kmPerUnit,
+      isPlaceMarked: ship.marked !== null,
+      isAimed: ship.aimedAt !== null,
       thrust: ship.thrust,
       boost: ship.boost,
       up: new Vector3(0, 1, 0).applyQuaternion(toSeat),
@@ -145,6 +152,9 @@ export function createShipMode(actions: {
     get gap() {
       return flight?.ship.gap ?? 0;
     },
+    get markedTargetId() {
+      return flight?.ship.marked?.id ?? null;
+    },
     get instruments() {
       return flight && readInstruments(flight);
     },
@@ -160,7 +170,12 @@ export function createShipMode(actions: {
       flight = {
         space,
         ship,
-        input: attachShipInput({ toggleView, changeTimeRate: actions.changeTimeRate, end: actions.requestEnd }),
+        input: attachShipInput({
+          toggleMark: ship.toggleMark,
+          toggleView,
+          changeTimeRate: actions.changeTimeRate,
+          end: actions.requestEnd,
+        }),
         model: createShipModel(scene),
         cameraOrientation: ship.orientation.clone(),
         cockpitShare: Number(view === 'cockpit'),

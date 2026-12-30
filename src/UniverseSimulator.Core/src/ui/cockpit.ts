@@ -1,6 +1,6 @@
 import type { ScannerContact, ShipInstruments } from '../engine/ship-mode';
 import { query } from './dom';
-import { formatDistance, formatLightSpeed, formatSpeed } from './ship-format';
+import { formatDistance, formatLightSpeed, formatPlace, formatSpeed } from './ship-format';
 
 const DIM = 'rgba(140,190,215,.35)';
 const BRIGHT = '#9fe3ff';
@@ -126,10 +126,10 @@ export function createCockpit(): {
   return {
     refresh: (isShown) => void (query('#cockpit').hidden = !isShown),
     showInstruments(instruments) {
-      const { speedKmh, heightKm, nearestName, contacts } = instruments;
+      const { speedKmh, placeDistanceKm, contacts } = instruments;
       query('#cockpit-speed').textContent = formatSpeed(speedKmh);
       query('#cockpit-light').textContent = formatLightSpeed(speedKmh);
-      query('#cockpit-height').textContent = `${nearestName} · ${formatDistance(heightKm)}`;
+      query('#cockpit-height').textContent = `${formatPlace(instruments)} · ${formatDistance(placeDistanceKm)}`;
       query('#cockpit-screen').style.borderColor = instruments.boost > 0.5 ? '#ff8a5c' : BRIGHT;
       drawScanner(contacts);
       drawHorizon(instruments);

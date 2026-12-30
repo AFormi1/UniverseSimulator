@@ -9,6 +9,9 @@ const MAX_LABELLED_RADIUS = 110;
 // from this size on the name of the focused object stands above it
 const MIN_NAMED_ABOVE_RADIUS = 26;
 const GAP_ABOVE = 16;
+// by how many lines a name may move next to its parent, and in a ship, where no name may go missing
+const LINE_SHIFTS = [0, -1, 1];
+const SHIP_LINE_SHIFTS = [0, -1, 1, -2, 2, -3, 3, -4, 4];
 
 export interface ScreenPoint {
   x: number;
@@ -23,6 +26,8 @@ interface PlacedLabel {
   textLeft: number;
   pixelRadius: number;
   cameraDistance: number;
+  // in lines
+  lineShift: number;
   // behind the disc of another object
   isCovered: boolean;
 }
@@ -33,6 +38,9 @@ interface LabelView {
   // covered by the controls at the top
   readonly topInset: number;
   readonly focusId: string;
+  readonly isShipFlying: boolean;
+  // the target of the ship
+  readonly markedId: string | null;
 }
 
 export class LabelLayer {
@@ -45,12 +53,12 @@ export class LabelLayer {
       element.textContent = label.text;
       if (label.color) element.style.setProperty('--c', label.color);
       if (label.className) element.className = label.className;
-      return { label, element, anchor: null, textLeft: 0, pixelRadius: 0, cameraDistance: 0, isCovered: false };
+      return { label, element, anchor: null, textLeft: 0, pixelRadius: 0, cameraDistance: 0, lineShift: 0, isCovered: false };
     });
   }
 
   // labels are placed in order, the focused one and its parent's first, and hidden where they would overlap
-  draw(camera: PerspectiveCamera, { width, height, topInset, focusId }: LabelView): void {
+  draw(camera: PerspectiveCamera, { width, height, topInset, focusId, isShipFlying, markedId }: LabelView): void {
     const used: (ScreenPoint & { width: number })[] = [];
     const focusParentId = this.placed.find(({ label }) => label.targetId === focusId)?.label.parentTargetId;
     const priorityOf = ({ label: { targetId } }: PlacedLabel): number => {
@@ -71,15 +79,26 @@ export class LabelLayer {
     for (const placed of ordered) placed.isCovered = this.isCovered(placed);
     for (const placed of ordered) {
       const { label, element, anchor, pixelRadius } = placed;
-      if (anchor && label.targetId === focusId && pixelRadius > MIN_NAMED_ABOVE_RADIUS) {
-        const point = { x: anchor.x - label.width / 2, y: Math.max(topInset, anchor.y - pixelRadius - GAP_ABOVE) };
+      element.classList.toggle('marked', markedId !== null && label.targetId === markedId);
+      const isNamedAbove =
+        (label.targetId === focusId && pixelRadius > MIN_NAMED_ABOVE_RADIUS) ||
+        (isShipFlying && pixelRadius >= MAX_LABELLED_RADIUS);
+      if (anchor && isNamedAbove) {
+        const halfWidth = label.width / 2;
+        const middle = isShipFlying ? Math.max(halfWidth, Math.min(width - halfWidth, anchor.x)) : anchor.x;
+        const point = { x: middle - halfWidth, y: Math.max(topInset, anchor.y - pixelRadius - GAP_ABOVE) };
+        const isOnScreen =
+          Math.abs(anchor.x - width / 2) < width / 2 + pixelRadius &&
+          Math.abs(anchor.y - height / 2) < height / 2 + pixelRadius;
+        const isShown = label.isVisible && (!isShipFlying || (isOnScreen && !placed.isCovered));
         placed.textLeft = point.x;
         // the name of its parent makes room for it
-        if (label.isVisible) used.push({ ...point, width: label.width });
-        element.className = 'big above';
-        element.style.transform = `translate(calc(${anchor.x.toFixed(1)}px - 50%),${(point.y - 10).toFixed(1)}px)`;
-        element.style.visibility = label.isVisible ? 'visible' : 'hidden';
-        element.style.opacity = label.isVisible ? '1' : '0';
+        if (isShown) used.push({ ...point, width: label.width });
+        element.classList.remove('left', 'shifted', 'moved');
+        element.classList.add('big', 'above');
+        element.style.transform = `translate(calc(${middle.toFixed(1)}px - 50%),${(point.y - 10).toFixed(1)}px)`;
+        element.style.visibility = isShown ? 'visible' : 'hidden';
+        element.style.opacity = isShown ? '1' : '0';
         continue;
       }
       element.classList.remove('above');
@@ -106,9 +125,10 @@ export class LabelLayer {
             point.x < other.x + other.width &&
             other.x < point.x + label.width,
         );
-      // next to its parent a label may move by one line instead of being hidden
-      const lineShifts = parentAnchor ? [0, -LINE_HEIGHT, LINE_HEIGHT] : [0];
-      const lineShift = point ? lineShifts.find((shift) => isFree(point.y + shift)) : undefined;
+      // the previous place comes first in a ship, so that the names do not jump
+      const lineShifts = isShipFlying ? [placed.lineShift, ...SHIP_LINE_SHIFTS] : parentAnchor ? LINE_SHIFTS : [0];
+      const lineShift = point ? lineShifts.find((shift) => isFree(point.y + shift * LINE_HEIGHT)) : undefined;
+      placed.lineShift = lineShift ?? 0;
       const isShown =
         label.isVisible &&
         !placed.isCovered &&
@@ -120,8 +140,10 @@ export class LabelLayer {
         point.y > 0 &&
         point.y < height;
       if (isShown) {
-        point.y += lineShift;
-        element.classList.toggle('shifted', lineShift !== 0);
+        point.y += lineShift * LINE_HEIGHT;
+        element.classList.toggle('shifted', lineShift !== 0 && !isShipFlying);
+        element.classList.toggle('moved', lineShift !== 0 && isShipFlying);
+        element.style.setProperty('--shift', `${lineShift * LINE_HEIGHT}px`);
         used.push({ ...point, width: label.width });
         const x = isOnLeft ? `calc(${(point.x + label.width).toFixed(1)}px - 100%)` : `${point.x.toFixed(1)}px`;
         element.style.transform = `translate(${x},${(point.y - 10).toFixed(1)}px)`;

@@ -4,6 +4,9 @@ import type { ShipControls } from './ship';
 const DEAD_ZONE = 0.12;
 
 // The numbers are those of the standard layout. Without it a Logitech controller has the same ones from 3 on.
+// the one with a 2 on a Logitech controller
+const MARK_BUTTON = 0;
+const RAW_MARK_BUTTON = 1;
 const VIEW_BUTTON = 3;
 const LEVEL_BUTTON = 4;
 const BOOST_BUTTON = 5;
@@ -25,9 +28,11 @@ const CONTROL_KEYS = new Set([
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyX',
   'ShiftLeft', 'ShiftRight',
 ]);
+const MARK_KEYS = new Set(['Digit2', 'Numpad2']);
 const VIEW_KEYS = new Set(['Digit4', 'Numpad4']);
 
 export interface ShipInputActions {
+  toggleMark(): void;
   toggleView(): void;
   // the simulated time runs one step faster or slower
   changeTimeRate(step: 1 | -1): void;
@@ -81,6 +86,7 @@ export function attachShipInput(actions: ShipInputActions): ShipInput {
     if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
     if (CONTROL_KEYS.has(event.code)) heldKeys.add(event.code);
     else if (event.repeat) return;
+    else if (MARK_KEYS.has(event.code)) actions.toggleMark();
     else if (VIEW_KEYS.has(event.code)) actions.toggleView();
     else if (event.key === '+') actions.changeTimeRate(1);
     else if (event.key === '-') actions.changeTimeRate(-1);
@@ -99,12 +105,14 @@ export function attachShipInput(actions: ShipInputActions): ShipInput {
     previousGamepad = gamepad;
     const pressed = new Set(gamepad?.buttons.flatMap((button, index) => (button.pressed ? [index] : [])));
     const wasPressed = (index: number): boolean => !isNew && pressed.has(index) && !heldButtons.has(index);
+    const isMarkPressed = wasPressed(gamepad?.mapping === 'standard' ? MARK_BUTTON : RAW_MARK_BUTTON);
     const isViewPressed = wasPressed(VIEW_BUTTON);
     const isEndPressed = wasPressed(END_BUTTON);
     heldButtons = pressed;
     const { up } = readPad(gamepad);
     if (up !== 0 && up !== heldPadUp && !isNew) actions.changeTimeRate(up > 0 ? 1 : -1);
     heldPadUp = up;
+    if (isMarkPressed) actions.toggleMark();
     if (isViewPressed) actions.toggleView();
     if (isEndPressed) actions.end();
   }

@@ -8,6 +8,8 @@ Stand: 30.12.2026. Fliegen, Cockpit, Anzeige und Ton sind umgesetzt. Wie es funk
 - Erste Version nur im Sonnensystem.
 - Das Schiff fliegt, wohin die Nase zeigt, und bremst von selbst.
 - **Maßstab:** immer „Alles 1:1“ mit echter Schiffsgröße. Im Standardmaßstab war das Schiff neben der ISS viel zu groß und Saturn von der Erde aus riesig.
+- **ISS und Hubble** sind von weitem vergrößert und schrumpfen beim Anflug auf die echte Größe. Zeigt die Nase darauf, fliegt das Schiff mit ihnen mit. Vom Start bis zur ISS dauert es so rund 20 s.
+- **Ziel markieren:** Fadenkreuz auf ein Objekt (wird orange), Taste 2 markiert es oder hebt es auf. Mit Gas dreht das Schiff von selbst dorthin.
 - **Reisezeiten** bleiben, wie sie sind.
 - **Steuerung wie im Flugsimulator:** Der rechte Stick rollt und bewegt das Höhenruder, er dreht nicht die Kamera. Umsehen geht mit der Maus.
 - Ansicht von hinten und Cockpit, umschaltbar mit Taste 4.
@@ -27,7 +29,7 @@ Je von 1 Radius über der Oberfläche bis 1 Radius über dem Ziel, auf geradem W
 
 ## Noch offen
 
-1. **Ziel wählen:** Markierung am Bild, Pfeil am Rand, automatisch hinfliegen, sobald man lenkt wieder selbst.
+1. **Pfeil am Rand** zum markierten Ziel, wenn es nicht im Bild ist.
 2. **Sternenstaub**, der vorbeizieht, damit man das Tempo auch im leeren Raum spürt.
 3. **Pause** mit Übersicht der Tasten.
 

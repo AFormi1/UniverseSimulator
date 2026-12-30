@@ -1,12 +1,12 @@
 import type { ShipInstruments, ShipView } from '../engine/ship-mode';
 import { createCockpit } from './cockpit';
 import { markPressed, onButtonPick, onClick, query } from './dom';
-import { formatDistance, formatLightSpeed, formatSpeed } from './ship-format';
+import { formatDistance, formatLightSpeed, formatPlace, formatSpeed } from './ship-format';
 
 const KEYBOARD_HELP =
-  'W Gas · S bremsen, rückwärts · Umschalttaste Turbo · Pfeile lenken · Q E rollen · X aufrichten · A D seitlich · + − Zeit · 4 Ansicht';
+  'W Gas · S bremsen, rückwärts · Umschalttaste Turbo · Pfeile lenken · Q E rollen · X aufrichten · 2 Ziel im Fadenkreuz markieren · A D seitlich · + − Zeit · 4 Ansicht';
 const GAMEPAD_HELP =
-  'RT Gas · LT bremsen, rückwärts · RB Turbo · links Seitenruder und Nase · rechts Rollen und Höhenruder · LB aufrichten · Kreuz seitlich, Zeit · Y Ansicht';
+  'RT Gas · LT bremsen, rückwärts · RB Turbo · links Seitenruder und Nase · rechts Rollen und Höhenruder · LB aufrichten · Taste 2 (A) Ziel im Fadenkreuz markieren · Kreuz seitlich, Zeit · Y Ansicht';
 
 interface ShipBarState {
   readonly view: ShipView;
@@ -50,16 +50,18 @@ export function createShipBar(options: {
       markPressed('#ship-view', state.view);
     },
     showInstruments(instruments, noseY) {
-      const { speedKmh, heightKm, nearestName, isLookingAhead } = instruments;
+      const { speedKmh, placeDistanceKm, isPlaceMarked, isAimed, isLookingAhead } = instruments;
       const nose = query('#nose');
       nose.style.top = `${noseY}px`;
+      nose.classList.toggle('aimed', isAimed);
+      nose.classList.toggle('marked', isPlaceMarked);
       nose.style.opacity = isLookingAhead ? '1' : '0';
       if (shownView === 'cockpit') {
         cockpit.showInstruments(instruments);
         return;
       }
       query('#ship-readout b').textContent = formatSpeed(speedKmh);
-      const details = [`${nearestName} ${formatDistance(heightKm)}`, formatLightSpeed(speedKmh)];
+      const details = [`${formatPlace(instruments)} ${formatDistance(placeDistanceKm)}`, formatLightSpeed(speedKmh)];
       query('#ship-readout span').textContent = details.filter(Boolean).join(' · ');
     },
   };

@@ -123,7 +123,10 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Immer „Alles 1:1“**, das Schiff ist rund 10 m lang. Darum stimmt das Größengefühl überall und die Anzeige in km/h ist echt. Danach gelten wieder Maßstab, Zeit und 2D/3D von vorher.
 - **Ausnahme vom Grundprinzip:** Der Ort des Schiffs wird schrittweise gerechnet (`ship.ts`), alle Himmelskörper bleiben eine Funktion der Zeit.
 - **Tempo** hängt am Abstand zur nächsten Oberfläche, im leeren Raum steigt es viel stärker. Erde–Mars rund 13 s, Erde–Neptun rund 18 s, mit Turbo gut ein Drittel weniger. Andreas findet diese Reisezeiten gut.
-- **Bewegte Körper nehmen das Schiff mit**, je näher, desto mehr. Satelliten schon von weiter weg (`grip`), sonst holt man die ISS nicht ein.
+- **Bewegte Körper nehmen das Schiff mit**, je näher, desto mehr. Satelliten schon von weiter weg (`grip`).
+- **Ziel markieren** (`ship-target.ts`): Liegt das Fadenkreuz auf einem Objekt, wird es orange. Taste `2` markiert es, noch einmal hebt es auf. Mit Gas dreht das Schiff dann von selbst zum Ziel, auch um einen Körper herum, der im Weg ist. Lenken von Hand geht immer vor. Das Tempo bleibt gleich, nur beim Zurückdrehen nimmt das Schiff Gas weg.
+- **Namen im Flug:** Alle Planeten sind immer benannt. Wo sich Namen überlappen, rücken sie um Zeilen auseinander, statt zu verschwinden (`isShipFlying` in `labels.ts`). Bei großen Körpern steht der Name darüber.
+- **ISS und Hubble anfliegen:** Zeigt die Nase darauf oder sind sie markiert, fliegt das Schiff mit ihnen mit (`pursue` in `ship.ts`), sonst wären sie bei beschleunigter Zeit schneller als das Schiff. Von weitem sind sie vergrößert gezeichnet und schrumpfen beim Anflug, echt ist die Größe erst ab wenigen hundert Metern (`magnifiedRadius` in `satellite-scene.ts`).
 - **Zeit im Flug:** 1 Minute pro Sekunde, umschaltbar von Echtzeit bis 1 Tag pro Sekunde.
 - **Ohne Schub ist der Antrieb ganz aus**, Bild und Ton. Der Ton (`engine-sound.ts`) entsteht live: Rauschen und ein einzelner reiner Ton. Mehrere leicht verstimmte Töne klangen nach Kolbenmotor.
 - **Triebwerksstrahl:** Hüllen für die Seite, Scheiben (`plume-slice`) für den Blick von hinten. `sliceRadius` steht in `ship-model.ts` und im Shader, immer gemeinsam ändern.
@@ -135,6 +138,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Die Kamera dreht sich mit** (`turningViewOf` der Ebene, `turnWith` in `camera-rig.ts`), sonst flöge sie bei jedem Umlauf durch die Erde. Weiter weg und in 2D steht sie wieder fest.
 - **`isInLowOrbit` am Ziel** senkt beim Hinfliegen das Tempo auf 1 Minute pro Sekunde und zeigt „Von hier aus umsehen“ bei 1:1 mit der Erde unten.
 - **Mehr als 1 Umlauf in 4 Sekunden** wird nur verlangsamt gezeigt (`MAX_TURNS_PER_SECOND` in `satellite-scene.ts`).
+- **Bahnlinie** (`satellite-orbit.vert.glsl`): Ihre Punkte liegen dicht um die Kamera und werden vom nächsten Punkt aus gerechnet, sonst wird sie aus der Nähe eckig und zittert. Was die Erde verdeckt, blendet der Shader selbst aus, weil die Tiefe dafür neben einem Satelliten zu ungenau ist.
 - **Modelle** in `satellite-model.ts`, die Bausteine dafür teilen sie sich mit Raumsonden und Raumschiff (`engine/craft-parts.ts`).
 
 ### Landestellen
@@ -252,8 +256,8 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 | Suchen | Lupe oder Taste `S` | Lupe |
 | Reisen | Routen-Knopf oder Taste `R`, eigene Reise über „Eigene Reise planen“ | Routen-Knopf |
 | Mit einer Raumsonde fliegen | Raketen-Knopf oder Taste `M`, im Flug Pfeil links/rechts für die Stationen, zurück mit „Beenden“ oder `Esc` | Raketen-Knopf |
-| Raumschiff selbst fliegen | Raketen-Knopf → „Losfliegen“. `W` Gas, `S` bremsen und rückwärts, Umschalttaste Turbo, Pfeile lenken, `Q` `E` rollen, `X` aufrichten, `A` `D` seitlich, `+` `−` Zeit, `4` Cockpit, Maus ziehen zum Umsehen, `Esc` | nur mit Controller |
-| Dasselbe mit Controller | RT Gas, LT bremsen und rückwärts, RB Turbo, linker Stick Seitenruder und Nase, rechter Stick Rollen und Höhenruder (ziehen = Nase hoch), LB aufrichten, Kreuz seitlich und Zeit, Y Cockpit, Back beenden | ebenso |
+| Raumschiff selbst fliegen | Raketen-Knopf → „Losfliegen“. `W` Gas, `S` bremsen und rückwärts, Umschalttaste Turbo, Pfeile lenken, `Q` `E` rollen, `X` aufrichten, `2` Ziel im Fadenkreuz markieren, `A` `D` seitlich, `+` `−` Zeit, `4` Cockpit, Maus ziehen zum Umsehen, `Esc` | nur mit Controller |
+| Dasselbe mit Controller | RT Gas, LT bremsen und rückwärts, RB Turbo, linker Stick Seitenruder und Nase, rechter Stick Rollen und Höhenruder (ziehen = Nase hoch), LB aufrichten, Taste 2 (A) Ziel markieren, Kreuz seitlich und Zeit, Y Cockpit, Back beenden | ebenso |
 | Vollbild, nur Bild und Namen | Taste `F` oder Knopf, zurück mit Klick oder `Esc` | Knopf, zurück mit Antippen |
 | Play/Pause | Leertaste | Knopf |
 | Tempo | Pfeil links/rechts, Regler, `−` `+` | Regler, `−` `+` |
@@ -266,7 +270,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - Pluto, Ceres, Halley: feste Kepler-Bahnen ohne Störungen.
 - Voyager 1 und 2: Bahnen von JPL Horizons bis 2099, laut JPL anfangs nur grob genau (Voyager 1 bis 1981, Voyager 2 bis August 1989). Eine Lizenz nennt JPL dafür nicht, Andreas hat die Nutzung am 28.12.2026 entschieden. Modell vereinfacht, Titan und Triton fehlen.
 - ISS und Hubble: Höhe, Neigung und Umlaufzeit gemessen (JPL Horizons, Dezember 2026) und als Kreisbahn gerechnet. Wo sie gerade sind, stimmt nur wenige Tage davor und danach, frühere und spätere Höhen fehlen. Das Ende (ISS um 2031, Hubble um 2033) ist geplant bzw. geschätzt. In der Übersicht viel zu groß gezeichnet, bei 1:1 stimmen Größe und Höhe. Modelle vereinfacht, der Erdschatten auf ihnen fehlt. In „Mein Himmel“ fehlen sie absichtlich.
-- Raumschiff: erfunden, samt Ton und Überlichttempo. Landestellen sind im Flug nicht zu sehen, weil ihre Modelle bei „Alles 1:1“ fehlen. Mindesthöhe 2 % des Radius, bei der Erde 127 km.
+- Raumschiff: erfunden, samt Ton und Überlichttempo. ISS und Hubble sind im Flug von weitem viel zu groß gezeichnet. Landestellen sind im Flug nicht zu sehen, weil ihre Modelle bei „Alles 1:1“ fehlen. Mindesthöhe 2 % des Radius, bei der Erde 127 km.
 - Landestellen: Koordinaten und Daten aus Wikipedia, gerundet, bei Rovern der Ort der Landung (Zhurong: letzter Standort, wenige Kilometer daneben). Strecken und Status von Ende 2026. Modelle vereinfacht, Fußspuren und Reifenspuren in Verlauf und Größe erfunden.
 - Achsdrehung: bis 1 Tag pro Sekunde bei allen exakt. Darüber wird nur verlangsamt, was sonst flimmert (mehr als 2,5 Umdrehungen pro Sekunde). Monde bleiben immer im Takt ihrer Bahn. Halley dreht sich nicht.
 - In der Übersicht sind auch die Mondabstände angepasst, Finsternisse dort nicht maßstabsgetreu.

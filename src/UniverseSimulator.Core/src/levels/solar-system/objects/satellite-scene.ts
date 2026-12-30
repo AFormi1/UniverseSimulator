@@ -7,23 +7,35 @@ import { placeAroundParent, type BodyState } from '../body-state';
 import { SATELLITE_EPOCH_MS, type Satellite, type SatelliteOrbit } from '../data/satellites';
 import type { DisplayScale } from '../display-scale';
 import { AU_KM, toEcliptic } from '../ephemeris';
-import fragmentShader from '../shaders/orbit.frag.glsl?raw';
+import fragmentShader from '../shaders/satellite-orbit.frag.glsl?raw';
 import vertexShader from '../shaders/satellite-orbit.vert.glsl?raw';
 import type { Companion } from './companion';
 import { createSatelliteModel } from './satellite-model';
 
-const SEGMENTS = 256;
+const SEGMENTS = 512;
 const ORBIT_OPACITY = 0.6;
 // faster circling would only flicker, so it is slowed down to this
 const MAX_TURNS_PER_SECOND = 0.25;
 // camera distances to the satellite, in radii of its orbit, between which the line of the orbit appears
 const ORBIT_HIDDEN_DISTANCE = 0.5;
 const ORBIT_SHOWN_DISTANCE = 1.5;
+// the same next to a satellite that the camera does not circle
+const PASSED_ORBIT_HIDDEN_DISTANCE = 0.001;
+const PASSED_ORBIT_SHOWN_DISTANCE = 0.02;
+// the closest the points of the line get packed, in radii of the orbit
+const MIN_SPREAD = 1e-6;
+// Seen from a ship a satellite is drawn larger from this distance on, in its radii, the more the further away it is.
+// With an exponent below 1 it still grows while the ship comes closer.
+const TRUE_SIZE_RADII = 8;
+const MAGNIFICATION_EXPONENT = 0.83;
+// in radii of its orbit
+const MAX_MAGNIFIED_RADIUS = 0.05;
 
 export interface SatelliteView {
   // of the satellite and its planet, relative to the camera target
   readonly position: Vector3;
   readonly planetPosition: Vector3;
+  readonly planetRadius: number;
   readonly sunDirection: Vector3;
   readonly isShown: boolean;
 }
@@ -62,20 +74,29 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
   let detail = 0;
 
   const uniforms = {
-    ph: { value: 0 },
     al: { value: 0 },
     col: { value: new Color().setStyle(satellite.color, LinearSRGBColorSpace) },
     radius: { value: 1 },
-    center: { value: new Vector3() },
-    node: { value: new Vector3() },
-    ahead: { value: new Vector3() },
+    // the point of the orbit nearest to the camera, how far it is ahead of the satellite in turns, and the directions
+    // from the middle to it and along the orbit
+    nearest: { value: new Vector3() },
+    lead: { value: 0 },
+    up: { value: new Vector3() },
+    along: { value: new Vector3() },
+    // how densely the points are packed around it
+    spread: { value: 1 },
+    // seen from the camera, in radii of the orbit
+    planet: { value: new Vector3() },
+    planetRadius: { value: 1 },
   };
-  const phases = Array.from({ length: SEGMENTS + 1 }, (_, i) => i / SEGMENTS);
+  let axes = orbitAxes(orbit, 0);
+  let phase = 0;
+  const steps = Array.from({ length: SEGMENTS + 1 }, (_, i) => (i / SEGMENTS) * 2 - 1);
   const line = addObject(
     scene,
     new Line(
-      // the shader only needs the phases, but three.js counts the positions
-      createGeometry({ position: [phases.flatMap(() => [0, 0, 0]), 3], f: [phases, 1] }),
+      // the shader only needs the steps, but three.js counts the positions
+      createGeometry({ position: [steps.flatMap(() => [0, 0, 0]), 3], f: [steps, 1] }),
       createMaterial(vertexShader, fragmentShader, { F: scale.uniforms.F, ...uniforms }, GLOW_OPTIONS),
     ),
   );
@@ -99,6 +120,28 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
     phaseLag = excess > 0 ? (phaseLag - Math.sign(turnsPerSecond) * excess * deltaSeconds) % 1 : 0;
   }
 
+  function updateLine({ camera }: LevelFrame, { planetPosition, planetRadius }: SatelliteView, orbitRadius: number): void {
+    const { node, ahead } = axes;
+    const toCamera = camera.position.clone().sub(planetPosition);
+    const angle = Math.atan2(toCamera.dot(ahead), toCamera.dot(node));
+    uniforms.up.value.copy(node).multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle));
+    uniforms.along.value.copy(node).multiplyScalar(-Math.sin(angle)).addScaledVector(ahead, Math.cos(angle));
+    uniforms.lead.value = MathUtils.euclideanModulo(angle / (2 * Math.PI) - phase + 0.5, 1) - 0.5;
+    const outward = uniforms.up.value.clone();
+    outward.y *= 1 - scale.flatness;
+    uniforms.nearest.value.copy(planetPosition).addScaledVector(outward.normalize(), orbitRadius);
+    uniforms.spread.value = Math.max(MIN_SPREAD, uniforms.nearest.value.distanceTo(camera.position) / orbitRadius);
+    uniforms.planet.value.copy(toCamera).multiplyScalar(-1 / orbitRadius);
+    uniforms.planetRadius.value = planetRadius / orbitRadius;
+    uniforms.radius.value = orbitRadius;
+  }
+
+  // At its true size it could not be seen from a ship until right next to it.
+  function magnifiedRadius(cameraDistance: number, orbitRadius: number): number {
+    const magnification = Math.max(1, cameraDistance / (radius() * TRUE_SIZE_RADII)) ** MAGNIFICATION_EXPONENT;
+    return Math.max(radius(), Math.min(radius() * magnification, orbitRadius * MAX_MAGNIFIED_RADIUS));
+  }
+
   return {
     satellite,
     parentId: satellite.parentId,
@@ -110,11 +153,9 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
     radius,
     updatePosition(timeMs, planet) {
       const days = (timeMs - SATELLITE_EPOCH_MS) / DAY_MS;
-      const { node, ahead } = orbitAxes(orbit, days);
-      const phase = MathUtils.euclideanModulo(orbit.argumentDeg / 360 + days / orbit.periodDays + phaseLag, 1);
-      uniforms.ph.value = phase;
-      uniforms.node.value.copy(node);
-      uniforms.ahead.value.copy(ahead);
+      axes = orbitAxes(orbit, days);
+      const { node, ahead } = axes;
+      phase = MathUtils.euclideanModulo(orbit.argumentDeg / 360 + days / orbit.periodDays + phaseLag, 1);
       const angle = phase * 2 * Math.PI;
       const up = node.clone().multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle));
       const backward = node.clone().multiplyScalar(Math.sin(angle)).addScaledVector(ahead, -Math.cos(angle));
@@ -129,7 +170,9 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
       detail += (Number(view.isShown) - detail) * easing;
       const isInside = frame.insideTargetId === satellite.id;
       const isDrawn = detail > 0.01 && !isInside;
-      const shownRadius = radius() * detail;
+      const orbitRadius = view.position.distanceTo(view.planetPosition);
+      const cameraDistance = view.position.distanceTo(frame.camera.position);
+      const shownRadius = (frame.isShipFlying ? magnifiedRadius(cameraDistance, orbitRadius) : radius()) * detail;
 
       label.position.copy(view.position);
       label.radius = shownRadius;
@@ -142,15 +185,16 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
       };
       model.update(isDrawn ? pose : null);
 
-      const orbitRadius = view.position.distanceTo(view.planetPosition);
-      const cameraDistance = view.position.distanceTo(frame.camera.position) / orbitRadius;
-      const closeness = MathUtils.smoothstep(cameraDistance, ORBIT_HIDDEN_DISTANCE, ORBIT_SHOWN_DISTANCE);
-      // right next to the focused satellite its own line would run through it
+      // right next to a satellite its own line would run through it
       const isFocused = frame.isTargetFocused && frame.focusId === satellite.id;
-      uniforms.al.value = ORBIT_OPACITY * detail * (isFocused ? closeness : 1);
-      uniforms.radius.value = orbitRadius;
-      uniforms.center.value.copy(view.planetPosition);
+      const lineShare = MathUtils.smoothstep(
+        cameraDistance / orbitRadius,
+        isFocused ? ORBIT_HIDDEN_DISTANCE : PASSED_ORBIT_HIDDEN_DISTANCE,
+        isFocused ? ORBIT_SHOWN_DISTANCE : PASSED_ORBIT_SHOWN_DISTANCE,
+      );
+      uniforms.al.value = ORBIT_OPACITY * detail * lineShare;
       line.visible = isDrawn && uniforms.al.value > 0.005;
+      if (line.visible) updateLine(frame, view, orbitRadius);
     },
   };
 }

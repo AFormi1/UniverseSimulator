@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { choosePursuit, directionAround, findAimedAt } from './ship-target';
 
 // how much of the distance to a surface is covered per second: right above it and in empty space
 const NEAR_RATE = 0.25;
@@ -24,6 +25,19 @@ const LEVEL_RATE = 3;
 // how close it may come to the middle of a body, in its radii
 const MIN_HEIGHT = 1.02;
 
+// how fast the ship starts and stops to move along with something fast, per second
+const PURSUIT_RESPONSE = 2;
+
+// how the ship turns to the marked target by itself: per radian, and per second after the last steering by hand
+const HOMING_GAIN = 3;
+const HOMING_RETURN_RATE = 1.2;
+const MIN_STEERING = 0.05;
+// distances to the target, in its radii, between which this ends, so that one can fly along above it
+const HOMING_GAPS = { none: 0.1, full: 0.5 };
+// Angles between the nose and the way there, in radians, between which the thrust is taken away. At full speed the ship
+// would get away from the target faster than it can turn back.
+const HOMING_THRUST_ANGLES = { full: 0.4, none: 1 };
+
 const UP = new Vector3(0, 1, 0);
 
 // all from -1 to 1
@@ -47,6 +61,8 @@ export interface Obstacle {
   readonly radius: number;
   // takes the ship along from this many times further away than others, for what is small and fast
   readonly grip?: number;
+  // up to this distance the ship moves along with it while the nose points at it, otherwise it would run away
+  readonly pursuitRange?: number;
 }
 
 // what a level offers to a ship
@@ -70,10 +86,16 @@ export interface Ship {
   // 0 to 1
   readonly boost: number;
   readonly nearest: Obstacle;
+  // what the cross-hairs are on
+  readonly aimedAt: Obstacle | null;
+  // where the ship turns to by itself while it flies forward
+  readonly marked: Obstacle | null;
   // to the nearest surface
   readonly gap: number;
   // relative to what is around it, in scene units per second
   readonly speed: number;
+  // marks what the cross-hairs are on, or else unmarks the target
+  toggleMark(): void;
   advance(deltaSeconds: number, controls: ShipControls): void;
 }
 
@@ -118,6 +140,14 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
     obstacles.map((obstacle) => ({ ...obstacle, position: obstacle.position.clone() }));
   let obstacles = remember(space.findObstacles());
   let nearest = findNearest(position, obstacles);
+  let aimedAt: Obstacle | null = null;
+  let markedId: string | null = null;
+  // from 0 while steered by hand to 1
+  let homing = 0;
+  let homingThrust = 1;
+  let pursuedId: string | null = null;
+  // follows smoothly from 0 to 1
+  let pursuit = 0;
 
   const uprightAlong = (direction: Vector3): Quaternion =>
     new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), direction, UP));
@@ -125,10 +155,40 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
 
   const directionOf = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z).applyQuaternion(orientation);
 
+  const findMarked = (): Obstacle | null => obstacles.find(({ id }) => id === markedId) ?? null;
+
+  // how far to turn to the marked target, -1 to 1
+  function steerToMarked(deltaSeconds: number, controls: ShipControls): { yawRight: number; pitchUp: number } {
+    const target = findMarked();
+    const isSteered = Math.hypot(controls.yawRight, controls.pitchUp) > MIN_STEERING;
+    if (!target || isSteered || controls.thrust <= 0) {
+      homing = 0;
+      homingThrust = 1;
+      return { yawRight: 0, pitchUp: 0 };
+    }
+    homing = MathUtils.damp(homing, 1, HOMING_RETURN_RATE, deltaSeconds);
+    const wanted = directionAround(target, position, obstacles).applyQuaternion(orientation.clone().invert());
+    const angle = Math.acos(MathUtils.clamp(-wanted.z, -1, 1));
+    const { full, none } = HOMING_THRUST_ANGLES;
+    homingThrust = 1 - homing * MathUtils.smoothstep(angle, full, none);
+    const aside = Math.hypot(wanted.x, wanted.y);
+    const gapShare = MathUtils.smoothstep(
+      distanceToSurface(position, target) / target.radius,
+      HOMING_GAPS.none,
+      HOMING_GAPS.full,
+    );
+    const strength = Math.min(1, angle * HOMING_GAIN) * homing * gapShare;
+    // straight behind any side will do
+    if (aside < 1e-9) return { yawRight: angle > 1 ? strength : 0, pitchUp: 0 };
+    return { yawRight: (wanted.x / aside) * strength, pitchUp: (wanted.y / aside) * strength };
+  }
+
   function turn(deltaSeconds: number, controls: ShipControls): void {
     const { damp } = MathUtils;
-    yaw = damp(yaw, controls.yawRight, TURN_RESPONSE, deltaSeconds);
-    pitch = damp(pitch, controls.pitchUp, TURN_RESPONSE, deltaSeconds);
+    const homingTurn = steerToMarked(deltaSeconds, controls);
+    const { clamp } = MathUtils;
+    yaw = damp(yaw, clamp(controls.yawRight + homingTurn.yawRight, -1, 1), TURN_RESPONSE, deltaSeconds);
+    pitch = damp(pitch, clamp(controls.pitchUp + homingTurn.pitchUp, -1, 1), TURN_RESPONSE, deltaSeconds);
     roll = damp(roll, controls.rollRight, TURN_RESPONSE, deltaSeconds);
     const rotate = (axis: Vector3, angle: number): void =>
       void orientation.multiply(new Quaternion().setFromAxisAngle(axis, angle * deltaSeconds));
@@ -141,6 +201,15 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
       orientation.slerp(uprightAlong(nose), 1 - Math.exp(-LEVEL_RATE * deltaSeconds));
     }
     orientation.normalize();
+  }
+
+  function pursue(deltaSeconds: number): void {
+    const marked = findMarked();
+    const chosen = choosePursuit(position, directionOf(0, 0, -1), obstacles, { marked, followedId: pursuedId });
+    const share = chosen?.target.id === pursuedId ? chosen.share : 0;
+    pursuit = MathUtils.damp(pursuit, share, PURSUIT_RESPONSE, deltaSeconds);
+    // the previous one is let go before the next one is followed
+    if (pursuit < 0.05) pursuedId = chosen?.target.id ?? null;
   }
 
   // The bodies move on and take the ship along, the nearer the more. So it stays beside a moving space station.
@@ -157,14 +226,18 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
       drift.addScaledVector(now.clone().sub(before.position), weight);
       weights += weight;
     }
-    if (weights > 0) position.addScaledVector(drift, 1 / weights);
+    if (weights > 0) drift.divideScalar(weights);
+    const before = obstacles.find(({ id }) => id === pursuedId);
+    const now = moved.find(({ id }) => id === pursuedId);
+    if (before && now) drift.lerp(now.position.clone().sub(before.position), pursuit);
+    position.add(drift);
   }
 
   function speedLimit(direction: Vector3): number {
     const outwardShare = 1 - leavingShare(direction, position);
     // beyond the edge only the way back is open
     const toEdge = Math.max(0, space.radius - position.length());
-    const edgeLimit = outwardShare < 0.5 ? toEdge / (1 - outwardShare * 2) : Infinity;
+    const edgeLimit = outwardShare > 0.5 ? toEdge / (outwardShare * 2 - 1) : Infinity;
     return Math.min(edgeLimit, ...obstacles.map((obstacle) => speedBeside(obstacle, position, direction)));
   }
 
@@ -190,11 +263,20 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
     get nearest() {
       return nearest;
     },
+    get aimedAt() {
+      return aimedAt;
+    },
+    get marked() {
+      return findMarked();
+    },
     get gap() {
       return distanceToSurface(position, nearest);
     },
     get speed() {
       return speed;
+    },
+    toggleMark() {
+      markedId = aimedAt && aimedAt.id !== markedId ? aimedAt.id : null;
     },
     advance(deltaSeconds, controls) {
       const { damp } = MathUtils;
@@ -203,12 +285,13 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
       strafe = damp(strafe, controls.strafeRight, THRUST_RESPONSE, deltaSeconds);
       boost = damp(boost, Number(controls.isBoosting && controls.thrust > 0), THRUST_RESPONSE, deltaSeconds);
 
+      pursue(deltaSeconds);
       const moved = space.findObstacles();
       moveWithSurroundings(moved);
       obstacles = remember(moved);
       nearest = findNearest(position, obstacles);
 
-      const forward = thrust < 0 ? thrust * REVERSE_SHARE : thrust;
+      const forward = thrust < 0 ? thrust * REVERSE_SHARE : thrust * homingThrust;
       const push = directionOf(strafe * REVERSE_SHARE, 0, -forward);
       const strength = Math.min(1, push.length());
       const before = position.clone();
@@ -223,6 +306,7 @@ export function createShip(space: FlightSpace, start: { position: Vector3; direc
       // less than it should be when the ground is in the way
       if (deltaSeconds > 0) speed = position.distanceTo(before) / deltaSeconds;
       nearest = findNearest(position, obstacles);
+      aimedAt = findAimedAt(position, directionOf(0, 0, -1), obstacles, aimedAt?.id);
     },
   };
 }
