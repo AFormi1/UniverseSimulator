@@ -178,9 +178,12 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 ### Android-App
 
 - **Neue Version:** `versionCode` und `versionName` in `src/android/app/build.gradle.kts` erhöhen.
-- **Keine Logik in Kotlin:** Alles steckt in der Webseite. Kotlin lädt sie nur, dazu Vollbild, Standort, Zurück-Taste und Links.
+- **Keine Logik in Kotlin:** Alles steckt in der Webseite. Kotlin lädt und speichert sie nur, dazu Vollbild, Standort, Zurück-Taste und Links.
 - **Zurück-Taste** ruft `SIM.goBack()`. Ist dort nichts mehr zu schließen, geht die App in den Hintergrund.
-- **Die Seite kommt vom Server** (`siteUrl` in `build.gradle.kts`). Änderungen an der Seite brauchen darum keine neue App, nur eine neue Veröffentlichung des Webservers. Ohne Netz zeigt die App die zuletzt geladene Seite aus dem Zwischenspeicher (`useCopy` in `SimulatorWebViewClient.kt`).
+- **Die Seite kommt vom Server** (`siteUrl` in `build.gradle.kts`). Änderungen an der Seite brauchen darum keine neue App, nur eine neue Veröffentlichung des Webservers.
+- **Ohne Netz** zeigt die App die gespeicherte Seite, alle Ebenen inbegriffen. `npm run build` schreibt dazu `site-files.json` mit der Prüfsumme jeder Datei (`Core/scripts/site-files.mjs`). `Site.kt` fragt sie bei jedem Laden der Seite und bei der Rückkehr in die App ab und lädt nur, was sich geändert hat. Antwortet der Server nicht binnen 3 Sekunden, gilt die gespeicherte Version.
+- **Neue Version der Seite:** gezeigt wird sie, sobald HTML, JS und CSS da sind, der Rest folgt im Hintergrund. Als gespeichert gilt sie erst, wenn alles da ist (`SiteStore.kt`). Ein Abbruch lässt die alte unverändert, der nächste Start macht dort weiter. Alte Dateien verschwinden beim nächsten Start der App.
+- **Ein Server ohne `site-files.json`** funktioniert auch, dann aber nur mit Netz. Der erste Start nach der Installation braucht immer Internet.
 - **Lokal testen:** `assembleDebug -PsiteUrl=http://10.0.2.2:5110/universesimulator/` zeigt im Emulator den Server am PC. Nur Debug-Builds dürfen ohne https laden. Den Emulator mit `-gpu host` starten: Mit Software-Grafik wurde der Live-Hintergrund nach wenigen Sekunden schwarz.
 - **Live-Hintergrund** (`GalaxyWallpaperService.kt`): zeigt `/dynamicBackground` hinter den App-Symbolen. Einstellen: App-Icon gedrückt halten, „Als Hintergrund“. Android gibt einem Hintergrund nur eine Zeichenfläche, darum läuft die WebView auf einer eigenen virtuellen Anzeige, die dorthin zeichnet. Ist er nicht zu sehen, steht er still.
 - **Links** öffnet alle der Browser, auch die Lizenztexte.

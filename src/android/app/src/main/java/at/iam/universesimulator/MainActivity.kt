@@ -34,6 +34,12 @@ class MainActivity : ComponentActivity() {
         client.loadPage(webView)
     }
 
+    // the app often stays open for days, so opening it again looks for a new version too
+    override fun onRestart() {
+        super.onRestart()
+        client.reloadIfOutdated(webView)
+    }
+
     override fun onResume() {
         super.onResume()
         webView.onResume()
