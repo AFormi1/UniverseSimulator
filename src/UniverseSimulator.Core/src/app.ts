@@ -42,6 +42,7 @@ import { createTimeDialog } from './ui/time-dialog';
 import { showToast } from './ui/toast';
 import { createTopBar } from './ui/top-bar';
 import { createPlaceDialog } from './ui/place-dialog';
+import { createWelcomeDialog } from './ui/welcome-dialog';
 import { createViewpointBar } from './ui/viewpoint-bar';
 
 const NARROW_WIDTH = 700;
@@ -1149,8 +1150,9 @@ export function startApp(
   }
 
   function goBack(): boolean {
-    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]:not(#welcome)');
     if (dialog) dialog.close();
+    else if (welcomeDialog.isOpen) return false;
     else if (fullPicture.isOn) fullPicture.leave();
     else if (flightPlayer.state || shipMode.view) endFlight();
     else if (state.insideTargetId !== null) leaveViewpoint();
@@ -1254,6 +1256,7 @@ export function startApp(
   });
   const creditsDialog = createCreditsDialog(credits);
   onClick('#about', () => creditsDialog.open());
+  const welcomeDialog = createWelcomeDialog(() => creditsDialog.open());
   const searchDialog = createSearchDialog({
     loadEntries: loadSearchEntries,
     select: (entry) => void openLink(entry),
@@ -1335,7 +1338,7 @@ export function startApp(
     isBlocked: () =>
       // the ship has its own keys
       shipMode.view !== null ||
-      [timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner, flightDialog].some(({ isOpen }) => isOpen),
+      [welcomeDialog, timeDialog, placeDialog, creditsDialog, searchDialog, journeyDialog, routePlanner, flightDialog].some(({ isOpen }) => isOpen),
     togglePlay,
     openSearch: () => void searchDialog.open(),
     openJourneys: () => void journeyDialog.open(),
@@ -1378,7 +1381,10 @@ export function startApp(
   goTo('');
   resize();
   if (isBackground) showAsBackground();
-  else renderer.setAnimationLoop(frame);
+  else {
+    renderer.setAnimationLoop(frame);
+    welcomeDialog.openIfUnconfirmed();
+  }
 
   return { state, camera: rig, renderer, goTo, openRegion, lookAroundFrom, setScaleMode, setDimension, jumpTo, goBack, frame };
 }

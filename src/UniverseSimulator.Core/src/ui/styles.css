@@ -110,6 +110,10 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #credits::backdrop{background:rgba(0,0,0,.5)}
 #credits h2{margin:0 40px 4px 0;font-size:24px}#credits h3{margin:16px 0 0;font-size:16px;font-weight:600}
 #credits p{margin:2px 0 0;font-size:14px;color:var(--dim)}#credits a{color:var(--acc)}
+#welcome{position:fixed;inset:0;margin:auto;width:min(520px,calc(100% - 24px));height:fit-content;max-height:calc(100% - 24px);overflow:auto;padding:20px;color:var(--ink);background:#1a161e}
+#welcome::backdrop{background:rgba(0,0,0,.6)}
+#welcome h2{margin:0 0 6px;font-size:26px;line-height:1.15}#welcome h3{margin:12px 0 0;font-size:17px;font-weight:600}
+#welcome p{margin:2px 0 0;color:var(--dim)}#welcome .link{display:block}#welcome .go{width:100%;margin-top:4px}#welcome small{display:block;margin-top:8px;font-size:13px;color:var(--dim)}
 #search{position:fixed;inset:12px 0 auto;margin:0 auto;width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);padding:12px;color:var(--ink);background:#1a161e}
 #search[open]{display:flex;flex-direction:column}
 #search::backdrop{background:rgba(0,0,0,.5)}
