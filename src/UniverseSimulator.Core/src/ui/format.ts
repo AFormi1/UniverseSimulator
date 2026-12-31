@@ -20,6 +20,9 @@ export function formatDuration(totalSeconds: number): string {
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const weekdayTimeFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
 
+const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
+export const formatTime = (timeMs: number): string => timeFormat.format(timeMs);
 export const formatDate = (timeMs: number): string => dateFormat.format(timeMs);
 export const formatWeekdayTime = (timeMs: number): string => weekdayTimeFormat.format(timeMs);
 

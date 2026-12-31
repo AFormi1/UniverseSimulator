@@ -157,6 +157,8 @@ export interface LevelFrame {
   readonly probeLookFrame: Quaternion | null;
   readonly isSkyMapShown: boolean;
   readonly isShipFlying: boolean;
+  // the present moment behind other things, without satellites and with the Moon as it looks in the sky
+  readonly isBackgroundView: boolean;
   // of the ship, has to stay visible
   readonly markedTargetId: string | null;
   readonly origin: Vector3;

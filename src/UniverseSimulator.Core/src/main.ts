@@ -2,7 +2,7 @@ import '@fontsource/saira-semi-condensed/400.css';
 import '@fontsource/saira-semi-condensed/500.css';
 import '@fontsource/saira-semi-condensed/600.css';
 import { startApp, type App } from './app';
-import { findBackgroundRegion } from './background';
+import { loadBackground } from './background';
 import { CREDITS } from './credits';
 import { loadFlights } from './levels/flights';
 import { loadJourneys } from './levels/journeys';
@@ -16,9 +16,9 @@ declare global {
   }
 }
 
-const backgroundRegion = findBackgroundRegion(location);
+const background = await loadBackground(location);
 
-window.SIM = startApp(await loadLevel(backgroundRegion?.levelId ?? 'solar-system'), {
+window.SIM = startApp(await loadLevel(background?.levelId ?? 'solar-system'), {
   regionLinks: REGION_LINKS,
   outermostRegionId: OUTERMOST_REGION_ID,
   credits: CREDITS,
@@ -28,7 +28,8 @@ window.SIM = startApp(await loadLevel(backgroundRegion?.levelId ?? 'solar-system
   loadFlights,
   shipLevelId: 'solar-system',
   passages: PASSAGES,
-  isBackground: backgroundRegion !== null,
+  isBackground: background !== null,
+  backgroundView: background?.view ?? null,
 });
 
-if (backgroundRegion) await window.SIM.openRegion(backgroundRegion.id);
+if (background?.regionId) await window.SIM.openRegion(background.regionId);

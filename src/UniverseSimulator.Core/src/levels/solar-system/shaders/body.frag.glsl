@@ -5,7 +5,7 @@ varying float closeness;
 uniform vec3 a, b, c, sun, ls;
 uniform float s, kind, cap, spot, ring, time;
 uniform sampler2D tx, tn, map;
-uniform float mapAmount, lamp;
+uniform float mapAmount, lamp, crisp;
 
 void main() {
   vec3 N = normalize(n), W = normalize(w), p = q * s, col;
@@ -54,6 +54,8 @@ void main() {
     col *= mix(1., .35 + .85 * clouds, closeness);
   }
   float l = max(smoothstep(-.08, .95, d) * 1.15 + .018, lamp);
+  // the dark side is lit a little by the Earth
+  l = mix(l, smoothstep(-.02, .45, d) * 1.25 + .035, crisp);
   // shadow of the rings on the planet
   if (ring > .5 && abs(ls.y) > .001) {
     float k = -q.y / ls.y;

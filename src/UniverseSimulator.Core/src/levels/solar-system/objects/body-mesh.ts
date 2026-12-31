@@ -52,6 +52,8 @@ export function createBodyMeshFactory(scene: Scene, sphere: SphereGeometry): (bo
       tn: { value: nightTexture },
       // light at night, for looking at a landing site
       lamp: { value: 0 },
+      // 1 for the sharp edge between day and night of a world without air, instead of the soft one that suits all bodies
+      crisp: { value: 0 },
       // photo of the surface and how much of it covers the generated pattern
       map: { value: null },
       mapAmount: { value: 0 },

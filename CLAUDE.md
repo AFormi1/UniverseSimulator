@@ -87,6 +87,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Hochformat:** `widthShare` in `camera-rig.ts` rückt die Kamera so weit weg, dass Übersichten und größte Zoomstufe in die Breite passen. Namen, die am Rand nicht passen, stehen auf der anderen Seite.
 - **Infokarte am Smartphone:** zeigt nur den Namen, Antippen klappt sie auf. Bei jedem neuen Objekt ist sie wieder zu.
 - **Vollbild** (`ui/full-picture.ts`): blendet Leisten und Karten aus, die Namen bleiben, und nutzt das Vollbild des Browsers, wenn es eines gibt.
+- **Info-Seite beim ersten Aufruf** (`ui/welcome-dialog.ts`, Text in `index.html`): erklärt, was gemessen und was illustrativ ist. Nur der Knopf schließt sie, die Bestätigung gilt ein Jahr und liegt nur im Browser. Bei `/dynamicBackground` erscheint sie nie.
 - **Kugeln bleiben rund:** Alles wird winkeltreu (stereografisch) projiziert, in Shadern mit `project()` statt `projectionMatrix *`, im Code mit `projectToClip()`. Beides steht in `engine/projection.ts`, immer gemeinsam ändern. Die Untergrenze der Tiefe in `project()` muss bleiben: Sonst übermalt ein Körper genau hinter der Kamera das ganze Bild.
 - **Kein `pow()` mit negativer Basis in Shadern:** Am PC stimmt das Ergebnis trotzdem, manche Handys zeichnen Schwarz. Besser multiplizieren oder mit `max(0., …)` absichern.
 - **Kameraziel liegt im Ursprung.** Alles wird um `origin` verschoben, damit „Alles 1:1“ nicht zittert.
@@ -208,6 +209,9 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 ### Hintergrund
 
 - **Adresse** `/dynamicBackground` zeigt nur das Bild mit den Objektnamen, von oben in 2D und mit 30 Bildern pro Sekunde (`isBackground` in `app.ts`). Leisten, Musik und alle Eingaben sind aus. Die nächste Ebene wird dort nicht vorgeladen, weil niemand zoomt. `?target=solar-system` wählt einen Bereich aus `REGION_LINKS`, ohne oder mit unbekanntem Ziel kommt die Milchstraße (`Core/src/background.ts`).
+- **Ansichten von jetzt** (`BackgroundView`, Inhalt in `solar-system/background-views.ts`): `?target=day-night` (Erde über dem eigenen Ort), `moon` (Mond wie von der Erde aus, Norden oben, für Orte auf der Südhalbkugel Süden) und `planets`. Die Zeit ist immer die echte. Text gibt es nur mit `&info=on`, den Ort mit `&lat=48.2&lon=16.4`, sonst gilt der gespeicherte oder aus der Zeitzone geschätzte. Uhrzeiten stehen in der Zeitzone des Geräts.
+- **Sparsam:** Diese Ansichten zeichnen nach 30 Sekunden nur noch einmal pro Sekunde (`QUIET_FRAME_MS`).
+- **Neue Ansicht:** Eintrag in `VIEW_CREATORS` und `VIEW_IDS` (`background.ts`).
 - **Dieselbe Seite:** Der Webserver liefert dort `index.html` aus (`Program.cs`), `npm run dev` auch. Andere Webserver brauchen dafür eine eigene Regel.
 
 ### Webserver

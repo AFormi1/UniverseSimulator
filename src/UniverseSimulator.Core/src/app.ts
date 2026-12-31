@@ -7,6 +7,7 @@ import {
   type Ground,
   type TurningTarget,
 } from './engine/camera-rig';
+import type { BackgroundView } from './engine/background-view';
 import { advanceTime, REAL_TIME, timeRate } from './engine/clock';
 import { LabelLayer, type ScreenPoint } from './engine/labels';
 import type { FocusTarget, Level, Passage, Pose, Region, RegionLink, SearchEntry, Timeline, Transition } from './engine/level';
@@ -22,6 +23,7 @@ import { sharedUniforms } from './engine/shared-uniforms';
 import { findGamepad } from './engine/ship-input';
 import { createShipMode } from './engine/ship-mode';
 import { createClock, createState, type AppState, type Clock, type LookMode } from './engine/state';
+import { createBackgroundOverlay } from './ui/background-overlay';
 import { createCreditsDialog, type Credit } from './ui/credits-dialog';
 import { createDissolve } from './ui/dissolve';
 import { createDock } from './ui/dock';
@@ -86,6 +88,11 @@ const MAX_DRIFT_GROWTH = 1.6;
 const BACKGROUND_FRAME_MS = 30;
 // how much further away the camera is there, because nobody can zoom out and a taskbar may cover the edge
 const BACKGROUND_DISTANCE_GROWTH = 1.25;
+// The present moment hardly changes, so after everything is loaded and in place the picture is drawn only once a second.
+const QUIET_FRAME_MS = 1000;
+const QUIET_AFTER_MS = 30e3;
+// radius of the target there, as a share of half the narrower side of the screen
+const BACKGROUND_TARGET_SHARE = 0.72;
 
 export interface App {
   readonly state: AppState;
@@ -115,6 +122,8 @@ interface AppOptions {
   readonly passages: readonly Passage[];
   // only the picture from above in 2D with its names, without sound, controls and any input
   readonly isBackground: boolean;
+  // shows the present moment there instead of a region with its time running
+  readonly backgroundView: BackgroundView | null;
 }
 
 function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
@@ -128,7 +137,7 @@ function createRendererOrExplain(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export function startApp(
   initialLevel: Level,
-  { regionLinks, outermostRegionId, credits, passages, isBackground, shipLevelId, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
+  { regionLinks, outermostRegionId, credits, passages, isBackground, backgroundView, shipLevelId, loadLevel, loadSearchEntries, loadJourneys, loadFlights }: AppOptions,
 ): App {
   let level = initialLevel;
   const canvas = query<HTMLCanvasElement>('#cv');
@@ -165,6 +174,8 @@ export function startApp(
   let stateBeforeFlight: (Clock & Pick<AppState, 'dimension' | 'scaleMode'>) | null = null;
   // suited the flight in the previous frame
   let flightPose: Pose | null = null;
+  // when the background stops moving, see QUIET_FRAME_MS
+  let quietFromMs = 0;
 
   let regionsBySize: Region[];
 
@@ -504,6 +515,10 @@ export function startApp(
   }
 
   function turningView(): TurningTarget | null {
+    if (backgroundView?.target) {
+      const { id, frameAt } = backgroundView.target;
+      return { id, rotation: frameAt(state.timeMs), maxPolarAngle: Math.PI };
+    }
     const { id, isOnGround } = findTarget(state.focusId);
     // in 2D a landing site is seen from straight above, the other targets from the north
     if (rig.isInside || (state.dimension === 2 && !isOnGround)) return null;
@@ -1030,7 +1045,8 @@ export function startApp(
   function frame(nowMs: number): void {
     const deltaSeconds = Math.max(0, Math.min(0.1, (nowMs - lastFrameMs) / 1e3));
     lastFrameMs = nowMs;
-    if (flightPlayer.state) followFlight(deltaSeconds);
+    if (backgroundView) state.timeMs = Date.now();
+    else if (flightPlayer.state) followFlight(deltaSeconds);
     else if (advanceTime(state, deltaSeconds, level.timeline)) {
       // the scene still shows the end, which fades into the start
       renderer.render(level.scene, rig.camera);
@@ -1038,6 +1054,7 @@ export function startApp(
     }
     rig.advanceTransition(nowMs);
     level.updatePositions(state.timeMs);
+    if (backgroundView?.target) rig.viewRadius = level.radiusOf(state.focusId) / BACKGROUND_TARGET_SHARE;
     const flight = flightPlayer.state;
     const probeLookFrame = flight && rig.isInside ? flightLookFrame() : null;
     const frameOfView = probeLookFrame ?? lookFrame();
@@ -1064,6 +1081,7 @@ export function startApp(
       probeLookFrame,
       isSkyMapShown: state.isSkyMapShown,
       isShipFlying: shipView !== null,
+      isBackgroundView: backgroundView !== null,
       markedTargetId: shipMode.markedTargetId,
       origin: rig.origin,
       camera: rig.camera,
@@ -1083,6 +1101,7 @@ export function startApp(
       lastCardRefreshMs = nowMs;
       refreshLive();
     }
+    backgroundOverlay?.refresh(state.timeMs);
     // nobody zooms a background, so the next level is not even loaded
     if (!isBackground) followLevel();
   }
@@ -1144,10 +1163,26 @@ export function startApp(
   function showAsBackground(): void {
     document.body.classList.add('background');
     fullPicture.hideControls();
-    setDimension(2);
+    if (backgroundView) state.rateIndex = 0;
+    if (backgroundView?.target) lookStraightAt(backgroundView.target.id);
+    else setDimension(2);
+    const stayLively = (): void => void (quietFromMs = performance.now() + QUIET_AFTER_MS);
+    stayLively();
+    addEventListener('resize', stayLively);
     renderer.setAnimationLoop((nowMs) => {
-      if (nowMs - lastFrameMs >= BACKGROUND_FRAME_MS) frame(nowMs);
+      const isQuiet = backgroundView !== null && nowMs > quietFromMs;
+      if (nowMs - lastFrameMs >= (isQuiet ? QUIET_FRAME_MS : BACKGROUND_FRAME_MS)) frame(nowMs);
     });
+  }
+
+  // at its true size and along the y axis of the frame it is seen in
+  function lookStraightAt(targetId: string): void {
+    showInstantly({ scaleMode: HORIZON_SCALE_MODE, dimension: 3 });
+    rig.finishFlight();
+    state.focusId = targetId;
+    state.isTargetFocused = true;
+    rig.polarAngle = FLAT_POLAR_ANGLE;
+    rig.azimuth = 0;
   }
 
   function changeRate(step: number): void {
@@ -1165,6 +1200,7 @@ export function startApp(
     showToast('Heute');
   }
 
+  const backgroundOverlay = backgroundView && createBackgroundOverlay(backgroundView);
   const fullPicture = createFullPicture(resize);
   const topBar = createTopBar({
     toggleMusic() {

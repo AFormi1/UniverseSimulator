@@ -274,7 +274,11 @@ export function createSolarSystem(): Level {
         planetRadius: planet.mesh.scale.x,
         sunDirection: sunPosition.clone().sub(position).normalize(),
         // its place is not exact enough for the sky above a place on the ground
-        isShown: isInOrbit(satellite, frame.timeMs) && isLargeEnough && frame.insideTargetId !== planet.body.id,
+        isShown:
+          !frame.isBackgroundView &&
+          isInOrbit(satellite, frame.timeMs) &&
+          isLargeEnough &&
+          frame.insideTargetId !== planet.body.id,
       });
     }
   }
@@ -345,6 +349,7 @@ export function createSolarSystem(): Level {
 
     const uniforms = mesh.material.uniforms;
     const sunDirection: Vector3 = uniforms.sun.value;
+    uniforms.crisp.value = Number(frame.isBackgroundView && frame.isTargetFocused && body.surface === 'rock');
     if (body.id === SUN_ID) sunDirection.set(0, 1, 0);
     else sunDirection.copy(position).negate().normalize();
 
