@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// not in Git: the address of the server stays private
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
 }
 
 android {
@@ -14,7 +22,9 @@ android {
         versionCode = 7
         versionName = "1.6"
         // a debug build can show a local server instead: -PsiteUrl=http://10.0.2.2:5110/universesimulator/
-        val siteUrl = providers.gradleProperty("siteUrl").getOrElse("https://example.org/universesimulator/")
+        val siteUrl = providers.gradleProperty("siteUrl").orNull
+            ?: localProperties.getProperty("siteUrl")
+            ?: error("Set siteUrl=https://<server>/<path>/ in src/android/local.properties")
         buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
     }
 

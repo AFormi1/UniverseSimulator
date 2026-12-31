@@ -1,6 +1,6 @@
 # Licences of the data files
 
-The program code is not covered by these terms, only the files listed here. All of them are extracts written by
+The program code is not covered by these terms, only the files listed here. The data files are extracts, most of them written by
 `scripts/prepare-galaxy-data.mjs`, `scripts/prepare-cosmos-data.mjs`, `scripts/prepare-cosmic-web.mjs`, `scripts/prepare-quasars.mjs` and `scripts/prepare-probes.mjs`: rows were
 selected, distances turned into positions in light-years (AU for space probes) and rounded.
 
@@ -18,4 +18,6 @@ selected, distances turned into positions in light-years (AU for space probes) a
 | `cosmos/data/quasars.bin` | [Sloan Digital Sky Survey](https://www.sdss.org), DR18, quasars | [Public domain](https://www.sdss.org/collaboration/), acknowledged as asked for |
 | `cosmos/data/quasars-filling.bin` | Turned copies of the same quasars where SDSS did not measure, **not real places** | As above |
 | `solar-system/data/voyager-1.json`, `voyager-2.json` | [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/), Solar System Dynamics Group, shifted near the planets to fit the planets of Astronomy Engine | JPL names **no licence** for this data (checked on 2026-12-28), it is freely accessible and the source is named |
+| `solar-system/textures/*.jpg` | [Solar System Scope](https://www.solarsystemscope.com/textures/), scaled down and adapted | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `solar-system/data/constellations.json` | [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, shortened | BSD, the text is in `public/licenses/d3-celestial.txt` |
 | `cosmos/textures/planck-cmb.jpg` | [Planck CMB](https://www.esa.int/ESA_Multimedia/Images/2013/03/Planck_CMB), ESA and the Planck Collaboration, compressed further | This version is licensed under [CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/), like the original |

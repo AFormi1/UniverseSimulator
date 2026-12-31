@@ -19,7 +19,8 @@ Kommen Daten, Bilder, Musik, Schriften oder Programme anderer dazu, gehört die 
 2. **Eintrag in `Core/src/credits.ts`** (Seite „Quellen & Lizenzen“, Knopf „i“), so wie die Lizenz es verlangt: Urheber, Link, Lizenz, Hinweis auf Änderungen, vorgeschriebener Wortlaut.
 3. **Lizenztext** nach `Core/public/licenses/`, wenn er mitgeliefert werden muss. **Datendateien** zusätzlich in `Core/src/levels/shared/DATA-LICENSES.md`.
 4. **Einschränkungen** (z. B. nicht kommerziell) unter „Genauigkeit und Grenzen“ festhalten.
-5. Fällt eine Quelle weg, auch ihre Einträge entfernen.
+5. **Wichtige Quellen** auch in der Tabelle im `README.md` nennen.
+6. Fällt eine Quelle weg, auch ihre Einträge entfernen.
 
 ## Starten
 
@@ -197,7 +198,7 @@ Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per D
 - **Neue Version:** `versionCode` und `versionName` in `src/android/app/build.gradle.kts` erhöhen.
 - **Keine Logik in Kotlin:** Alles steckt in der Webseite. Kotlin lädt und speichert sie nur, dazu Vollbild, Standort, Zurück-Taste und Links.
 - **Zurück-Taste** ruft `SIM.goBack()`. Ist dort nichts mehr zu schließen, geht die App in den Hintergrund.
-- **Die Seite kommt vom Server** (`siteUrl` in `build.gradle.kts`). Änderungen an der Seite brauchen darum keine neue App, nur eine neue Veröffentlichung des Webservers.
+- **Die Seite kommt vom Server** (`siteUrl` in `src/android/local.properties`, ohne die Zeile baut die App nicht). Die Adresse bleibt privat und gehört nie ins Git. Änderungen an der Seite brauchen darum keine neue App, nur eine neue Veröffentlichung des Webservers.
 - **Ohne Netz** zeigt die App die gespeicherte Seite, alle Ebenen inbegriffen. `npm run build` schreibt dazu `site-files.json` mit der Prüfsumme jeder Datei (`Core/scripts/site-files.mjs`). `Site.kt` fragt sie bei jedem Laden der Seite und bei der Rückkehr in die App ab und lädt nur, was sich geändert hat. Antwortet der Server nicht binnen 3 Sekunden, gilt die gespeicherte Version.
 - **Neue Version der Seite:** gezeigt wird sie, sobald HTML, JS und CSS da sind, der Rest folgt im Hintergrund. Als gespeichert gilt sie erst, wenn alles da ist (`SiteStore.kt`). Ein Abbruch lässt die alte unverändert, der nächste Start macht dort weiter. Alte Dateien verschwinden beim nächsten Start der App.
 - **Ein Server ohne `site-files.json`** funktioniert auch, dann aber nur mit Netz. Der erste Start nach der Installation braucht immer Internet.
