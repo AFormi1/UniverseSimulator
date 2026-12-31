@@ -1,6 +1,7 @@
 package at.iam.universesimulator
 
 import android.app.Presentation
+import android.content.SharedPreferences
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.service.wallpaper.WallpaperService
@@ -9,7 +10,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 
-// shows the turning Milky Way from above behind the icons of the home screen
+// shows the page at the chosen address behind the icons of the home screen, the turning Milky Way at first
 class GalaxyWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = GalaxyEngine()
 
@@ -19,7 +20,18 @@ class GalaxyWallpaperService : WallpaperService() {
         private var presentation: Presentation? = null
         private var webView: WebView? = null
         private var isPageMissing = false
-        private val client = WallpaperClient()
+        private var client: WallpaperClient? = null
+        private val settings = WallpaperSettings(this@GalaxyWallpaperService)
+        private val addressListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            closePage()
+            // otherwise it opens when it is next seen
+            if (isVisible) showPage()
+        }
+
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+            settings.addListener(addressListener)
+        }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
@@ -54,6 +66,7 @@ class GalaxyWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            settings.removeListener(addressListener)
             closePage()
             display?.release()
             display = null
@@ -63,7 +76,9 @@ class GalaxyWallpaperService : WallpaperService() {
         private fun showPage() {
             val target = display?.display ?: return
             val shown = Presentation(this@GalaxyWallpaperService, target)
-            val view = createSimulatorWebView(shown.context, client)
+            val pageClient = WallpaperClient(settings.address)
+            client = pageClient
+            val view = createSimulatorWebView(shown.context, pageClient)
             shown.setContentView(view)
             shown.show()
             presentation = shown
@@ -80,11 +95,11 @@ class GalaxyWallpaperService : WallpaperService() {
 
         private fun loadPage(view: WebView) {
             isPageMissing = false
-            client.loadPage(view)
+            client?.loadPage(view)
         }
 
-        private inner class WallpaperClient :
-            SimulatorWebViewClient(this@GalaxyWallpaperService, ADDRESS, onUnreachable = { isPageMissing = true }) {
+        private inner class WallpaperClient(address: String) :
+            SimulatorWebViewClient(this@GalaxyWallpaperService, address, onUnreachable = { isPageMissing = true }) {
             // nobody can tap a link here, and a wallpaper must not open the browser
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
 
@@ -95,10 +110,5 @@ class GalaxyWallpaperService : WallpaperService() {
                 return true
             }
         }
-    }
-
-    private companion object {
-        // the page shows itself there without sound and controls
-        const val ADDRESS = BuildConfig.SITE_URL + "dynamicBackground?target=milky-way"
     }
 }

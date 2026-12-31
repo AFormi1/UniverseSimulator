@@ -11,8 +11,8 @@ export interface BackgroundView {
 
 export interface BackgroundTarget {
   readonly id: string;
-  // the place of the user is in the middle of the picture
-  readonly hasPlaceMark: boolean;
-  // y points from the target to the camera, -z is up in the picture
+  // what else is shown around it on request
+  readonly companionIds: readonly string[];
+  // y points from the target to the camera, right above the place of the user, -z is up in the picture
   frameAt(timeMs: number): Quaternion;
 }

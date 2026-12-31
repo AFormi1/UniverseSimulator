@@ -99,6 +99,8 @@ const FLIGHT_RADIUS = 45;
 // otherwise nobody could catch up with them while the time runs faster
 const SATELLITE_GRIP = 4;
 const SATELLITE_PURSUIT_RANGE = 25000 / AU_KM;
+// The real Moon would mostly be out of the picture of the Earth. From its middle to the Moon, in its radii.
+const BACKGROUND_MOON_DISTANCE = 1.36;
 // see createScaleTransition
 const TRUE_SCALE_MODE = 2;
 
@@ -268,14 +270,18 @@ export function createSolarSystem(): Level {
       const isLargeEnough =
         frame.markedTargetId === satellite.id ||
         meshPosition.distanceTo(planetPosition) > viewHeight * MIN_SATELLITE_SEPARATION;
+      // behind other things it is lit from the front, at night it would be black in front of the dark Earth
+      const toLight = frame.backgroundView
+        ? frame.camera.position.clone().sub(meshPosition)
+        : sunPosition.clone().sub(position);
       update(frame, {
         position: meshPosition,
         planetPosition,
         planetRadius: planet.mesh.scale.x,
-        sunDirection: sunPosition.clone().sub(position).normalize(),
+        sunDirection: toLight.normalize(),
         // its place is not exact enough for the sky above a place on the ground
         isShown:
-          !frame.isBackgroundView &&
+          (!frame.backgroundView || frame.backgroundView.target?.companionIds.includes(satellite.id) === true) &&
           isInOrbit(satellite, frame.timeMs) &&
           isLargeEnough &&
           frame.insideTargetId !== planet.body.id,
@@ -320,6 +326,14 @@ export function createSolarSystem(): Level {
   const nearness = (worldRadius: number, frame: LevelFrame): number =>
     1 - MathUtils.smoothstep(frame.cameraDistance / worldRadius, 0.3, 1.5);
 
+  // beside the planet, in the direction in which it really is
+  function placeBesidePlanet(state: SceneBody, planet: SceneBody, frame: LevelFrame): void {
+    const planetPosition = planet.mesh.position;
+    const direction = state.position.clone().sub(planet.position);
+    direction.projectOnPlane(frame.camera.position.clone().sub(planetPosition).normalize()).normalize();
+    state.mesh.position.copy(planetPosition).addScaledVector(direction, planet.mesh.scale.x * BACKGROUND_MOON_DISTANCE);
+  }
+
   function updateBody(state: SceneBody, frame: LevelFrame): void {
     const { body, position, mesh, orbit, ring } = state;
     const focusState = findCenterState(frame.focusId);
@@ -339,9 +353,11 @@ export function createSolarSystem(): Level {
     state.shrink += ((isNeighbour ? NEIGHBOUR_SHRINK : 1) - state.shrink) * easing;
 
     const shrink = shrinkAround(planet ?? state);
-    if (planet) placeNextToMesh(mesh.position, position, planet);
+    const isBesidePlanet = planet !== undefined && frame.backgroundView?.target?.id === planet.body.id;
+    if (isBesidePlanet) placeBesidePlanet(state, planet, frame);
+    else if (planet) placeNextToMesh(mesh.position, position, planet);
     else mesh.position.copy(position).sub(frame.origin);
-    state.isShown = !planet || frame.markedTargetId === body.id || isMoonShown(state, planet, frame);
+    state.isShown = !planet || isBesidePlanet || frame.markedTargetId === body.id || isMoonShown(state, planet, frame);
     state.detail += (Number(state.isShown) - state.detail) * easing;
 
     const radius = bodyRadius(body.id) * shrink * state.detail;
@@ -349,7 +365,7 @@ export function createSolarSystem(): Level {
 
     const uniforms = mesh.material.uniforms;
     const sunDirection: Vector3 = uniforms.sun.value;
-    uniforms.crisp.value = Number(frame.isBackgroundView && frame.isTargetFocused && body.surface === 'rock');
+    uniforms.crisp.value = Number(Boolean(frame.backgroundView?.target) && body.surface === 'rock');
     if (body.id === SUN_ID) sunDirection.set(0, 1, 0);
     else sunDirection.copy(position).negate().normalize();
 

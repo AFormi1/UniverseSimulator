@@ -30,6 +30,8 @@ const TRUE_SIZE_RADII = 8;
 const MAGNIFICATION_EXPONENT = 0.83;
 // in radii of its orbit
 const MAX_MAGNIFIED_RADIUS = 0.05;
+// the same behind other things, where nobody can come closer
+const BACKGROUND_RADIUS = 0.08;
 
 export interface SatelliteView {
   // of the satellite and its planet, relative to the camera target
@@ -142,6 +144,11 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
     return Math.max(radius(), Math.min(radius() * magnification, orbitRadius * MAX_MAGNIFIED_RADIUS));
   }
 
+  function radiusInView(frame: LevelFrame, cameraDistance: number, orbitRadius: number): number {
+    if (frame.backgroundView) return orbitRadius * BACKGROUND_RADIUS;
+    return frame.isShipFlying ? magnifiedRadius(cameraDistance, orbitRadius) : radius();
+  }
+
   return {
     satellite,
     parentId: satellite.parentId,
@@ -172,7 +179,7 @@ export function createSatelliteScene(scene: Scene, scale: DisplayScale, satellit
       const isDrawn = detail > 0.01 && !isInside;
       const orbitRadius = view.position.distanceTo(view.planetPosition);
       const cameraDistance = view.position.distanceTo(frame.camera.position);
-      const shownRadius = (frame.isShipFlying ? magnifiedRadius(cameraDistance, orbitRadius) : radius()) * detail;
+      const shownRadius = radiusInView(frame, cameraDistance, orbitRadius) * detail;
 
       label.position.copy(view.position);
       label.radius = shownRadius;

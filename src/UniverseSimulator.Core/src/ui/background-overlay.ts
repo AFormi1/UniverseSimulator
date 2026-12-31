@@ -16,7 +16,7 @@ export function createBackgroundOverlay({ target, isInfoShown, describe }: Backg
     document.body.append(element);
     return element;
   };
-  if (target?.hasPlaceMark) addElement('place-mark');
+  if (target) addElement('place-mark');
   const info = isInfoShown ? addElement('background-info') : null;
   let shownMinute: number | null = null;
 

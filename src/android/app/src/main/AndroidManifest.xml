@@ -38,7 +38,7 @@
         <activity
             android:name=".WallpaperSetupActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:theme="@style/Theme.WallpaperSetup" />
 
         <service
             android:name=".GalaxyWallpaperService"

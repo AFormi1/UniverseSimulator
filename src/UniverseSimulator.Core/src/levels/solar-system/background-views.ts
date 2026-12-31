@@ -1,13 +1,12 @@
-import { Body, GeoMoon, Illumination, MoonPhase, Observer, SearchMoonPhase, SearchRiseSet } from 'astronomy-engine';
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Body, Illumination, MoonPhase, Observer, SearchRiseSet } from 'astronomy-engine';
 import type { BackgroundTarget, BackgroundView } from '../../engine/background-view';
 import type { Place } from '../../engine/place';
 import { formatDate, formatNumber, formatTime, formatWeekdayTime } from '../../ui/format';
 import { EARTH_ID } from './data/bodies';
-import { toEcliptic } from './ephemeris';
+import { SATELLITES } from './data/satellites';
 import { horizonFrame } from './horizon-frame';
 
-export type BackgroundViewId = 'day-night' | 'moon' | 'planets';
+export type BackgroundViewId = 'earth' | 'planets';
 
 interface ViewContent {
   readonly target: BackgroundTarget | null;
@@ -18,8 +17,6 @@ interface ViewContent {
 const QUARTER_TOLERANCE_DEG = 6;
 const QUARTER_NAMES = ['Neumond', 'Erstes Viertel', 'Vollmond', 'Letztes Viertel'];
 const NAMES_BETWEEN = ['Zunehmende Sichel', 'Zunehmender Mond', 'Abnehmender Mond', 'Abnehmende Sichel'];
-// longer than from one new moon to the next
-const PHASE_SEARCH_DAYS = 40;
 
 function phaseName(phaseDeg: number): string {
   const nearestQuarter = Math.round(phaseDeg / 90);
@@ -41,46 +38,31 @@ function describeRiseAndSet(body: Body, place: Place, timeMs: number): string {
   return `Aufgang ${describeEvent(1)} · Untergang ${describeEvent(-1)}`;
 }
 
-function describeNextPhases(timeMs: number): string[] {
-  return [0, 180]
-    .map((phaseDeg) => ({
-      name: phaseName(phaseDeg),
-      date: SearchMoonPhase(phaseDeg, new Date(timeMs), PHASE_SEARCH_DAYS)!.date.getTime(),
-    }))
-    .sort((a, b) => a.date - b.date)
-    .map(({ name, date }) => `${name} ${formatDate(date)}`);
+function describePhase(timeMs: number): string {
+  const date = new Date(timeMs);
+  const litPercent = Illumination(Body.Moon, date).phase_fraction * 100;
+  return `${phaseName(MoonPhase(date))}, ${formatNumber(litPercent)} % beleuchtet`;
 }
 
-// seen from the Earth, with the pole up that is above the horizon of the place
-function moonFrame({ latitudeDeg }: Place, timeMs: number): Quaternion {
-  const toEarth = toEcliptic(GeoMoon(new Date(timeMs))).negate().normalize();
-  const down = toEcliptic({ x: 0, y: 0, z: latitudeDeg < 0 ? 1 : -1 });
-  down.addScaledVector(toEarth, -down.dot(toEarth)).normalize();
-  const right = new Vector3().crossVectors(toEarth, down);
-  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, toEarth, down));
-}
-
-const VIEW_CREATORS: Record<BackgroundViewId, (place: Place) => ViewContent> = {
-  'day-night': (place) => ({
-    target: { id: EARTH_ID, hasPlaceMark: true, frameAt: (timeMs) => horizonFrame(place, timeMs) },
-    describe: (timeMs) => [describeNow(timeMs), `Sonne: ${describeRiseAndSet(Body.Sun, place, timeMs)}`],
-  }),
-  moon: (place) => ({
-    target: { id: 'Moon', hasPlaceMark: false, frameAt: (timeMs) => moonFrame(place, timeMs) },
-    describe(timeMs) {
-      const date = new Date(timeMs);
-      const litPercent = Illumination(Body.Moon, date).phase_fraction * 100;
-      return [
-        `${phaseName(MoonPhase(date))}, ${formatNumber(litPercent)} % beleuchtet`,
-        describeRiseAndSet(Body.Moon, place, timeMs),
-        describeNextPhases(timeMs).join(' · '),
-      ];
-    },
+const VIEW_CREATORS: Record<BackgroundViewId, (place: Place, satelliteIds: readonly string[]) => ViewContent> = {
+  earth: (place, satelliteIds) => ({
+    target: { id: EARTH_ID, companionIds: satelliteIds, frameAt: (timeMs) => horizonFrame(place, timeMs) },
+    describe: (timeMs) => [
+      describeNow(timeMs),
+      `Sonne: ${describeRiseAndSet(Body.Sun, place, timeMs)}`,
+      `Mond: ${describeRiseAndSet(Body.Moon, place, timeMs)}`,
+      describePhase(timeMs),
+    ],
   }),
   planets: () => ({ target: null, describe: (timeMs) => [describeNow(timeMs)] }),
 };
 
-export const createBackgroundView = (id: BackgroundViewId, place: Place, isInfoShown: boolean): BackgroundView => ({
-  ...VIEW_CREATORS[id](place),
-  isInfoShown,
-});
+// every satellite has a switch with its name
+export function createBackgroundView(
+  id: BackgroundViewId,
+  place: Place,
+  isSwitchedOn: (name: string) => boolean,
+): BackgroundView {
+  const satelliteIds = SATELLITES.map((satellite) => satellite.id).filter((name) => isSwitchedOn(name.toLowerCase()));
+  return { ...VIEW_CREATORS[id](place, satelliteIds), isInfoShown: isSwitchedOn('info') };
+}

@@ -3,8 +3,15 @@
     <string name="app_name">UniverseSimulator</string>
     <string name="page_unreachable">Der Simulator ist gerade nicht erreichbar. Bitte prüfe deine Internetverbindung.</string>
     <string name="retry">Erneut versuchen</string>
-    <string name="wallpaper_name">Milchstraße</string>
-    <string name="wallpaper_description">Die Milchstraße von oben, sie dreht sich langsam.</string>
+    <string name="wallpaper_name">Universe Simulator</string>
+    <string name="wallpaper_description">Zeigt die Adresse, die du beim App-Symbol unter „Als Hintergrund“ einträgst.</string>
     <string name="set_wallpaper">Als Hintergrund</string>
+    <item name="wallpaper_address" type="id" />
+    <string name="wallpaper_address">Adresse des Hintergrunds</string>
+    <string name="wallpaper_address_hint">Es reicht der Teil ab dem Fragezeichen, zum Beispiel ?target=earth oder ?target=earth&amp;iss=on.</string>
+    <string name="wallpaper_address_invalid">Die Adresse muss so aufgebaut sein: %1$s</string>
+    <string name="wallpaper_changed">Hintergrund geändert</string>
+    <string name="apply">Übernehmen</string>
+    <string name="reset">Standard</string>
     <string name="wallpaper_unsupported">Dieses Gerät unterstützt keine Live-Hintergründe.</string>
 </resources>

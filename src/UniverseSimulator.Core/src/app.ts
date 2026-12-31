@@ -91,8 +91,8 @@ const BACKGROUND_DISTANCE_GROWTH = 1.25;
 // The present moment hardly changes, so after everything is loaded and in place the picture is drawn only once a second.
 const QUIET_FRAME_MS = 1000;
 const QUIET_AFTER_MS = 30e3;
-// radius of the target there, as a share of half the narrower side of the screen
-const BACKGROUND_TARGET_SHARE = 0.72;
+// radius of the target there, as a share of half the narrower side of the screen, leaves room for the Moon beside the Earth
+const BACKGROUND_TARGET_SHARE = 0.6;
 
 export interface App {
   readonly state: AppState;
@@ -1081,7 +1081,7 @@ export function startApp(
       probeLookFrame,
       isSkyMapShown: state.isSkyMapShown,
       isShipFlying: shipView !== null,
-      isBackgroundView: backgroundView !== null,
+      backgroundView,
       markedTargetId: shipMode.markedTargetId,
       origin: rig.origin,
       camera: rig.camera,

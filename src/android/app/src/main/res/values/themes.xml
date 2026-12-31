@@ -6,4 +6,10 @@
         <item name="android:windowBackground">@color/space</item>
         <item name="android:colorAccent">#FF6F52</item>
     </style>
+
+    <style name="Theme.WallpaperSetup" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#FF6F52</item>
+    </style>
 </resources>

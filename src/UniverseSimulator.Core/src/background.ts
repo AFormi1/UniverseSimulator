@@ -6,7 +6,7 @@ import type { BackgroundViewId } from './levels/solar-system/background-views';
 // The server gives out the same page at this address, see Program.cs.
 const BACKGROUND_PATH = /\/dynamicBackground$/i;
 const DEFAULT_REGION_ID = 'milky-way';
-const VIEW_IDS: readonly BackgroundViewId[] = ['day-night', 'moon', 'planets'];
+const VIEW_IDS: readonly BackgroundViewId[] = ['earth', 'planets'];
 
 // either a region with its time running or a view of the present moment
 export interface Background {
@@ -21,7 +21,7 @@ function findPlace(parameters: URLSearchParams): Place {
   return isValidPlace(place) ? place : loadPlace();
 }
 
-// What the page shows as a background, e.g. at /dynamicBackground?target=moon&info=on. Null for the normal page.
+// What the page shows as a background, e.g. at /dynamicBackground?target=earth&iss=on. Null for the normal page.
 export async function loadBackground({ pathname, search }: Location): Promise<Background | null> {
   if (!BACKGROUND_PATH.test(pathname)) return null;
   const parameters = new URLSearchParams(search);
@@ -29,7 +29,7 @@ export async function loadBackground({ pathname, search }: Location): Promise<Ba
   const viewId = VIEW_IDS.find((id) => id === target);
   if (viewId) {
     const { createBackgroundView } = await import('./levels/solar-system/background-views');
-    const view = createBackgroundView(viewId, findPlace(parameters), parameters.get('info') === 'on');
+    const view = createBackgroundView(viewId, findPlace(parameters), (name) => parameters.get(name) === 'on');
     return { levelId: 'solar-system', regionId: null, view };
   }
   const { id, levelId } =
