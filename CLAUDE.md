@@ -42,6 +42,8 @@ Befehle mit `npm` und `node` in `src/UniverseSimulator.Core/` ausführen, alle a
 | `node scripts/prepare-quasars.mjs` | dasselbe für die Quasare. Gemeinsames beider SDSS-Skripte in `sdss.mjs` |
 | `node scripts/prepare-probes.mjs` | Bahnen der Raumsonden von JPL Horizons neu laden |
 
+**Vite nie direkt aufrufen**, immer über `npm run`: Vite verträgt kein `#` im Pfad (Ordner `C#`). `Core/scripts/run-vite.mjs` startet es dann über die Verknüpfung `.universe-simulator` im Benutzerordner.
+
 Vite, TypeScript, Three.js, Astronomy Engine. Kein UI-Framework. Ein Start per Doppelklick auf `index.html` geht nicht.
 
 ## Aufbau

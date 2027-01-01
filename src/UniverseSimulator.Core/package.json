@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "dev": "node scripts/run-vite.mjs",
+    "build": "tsc --noEmit && node scripts/run-vite.mjs build",
+    "preview": "node scripts/run-vite.mjs preview"
   },
   "dependencies": {
     "@fontsource/saira-semi-condensed": "^6.0.1",
